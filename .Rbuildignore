@@ -1,2 +1,7 @@
 ^gopherDen\.Rproj$
 ^\.Rproj\.user$
+^LICENSE\.md$
+^DESIGN\.md$
+^ROADMAP\.md$
+^CLAUDE\.md$
+^DATA_MODEL\.md$
