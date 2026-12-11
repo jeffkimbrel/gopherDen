@@ -118,6 +118,10 @@ There is no `study_id` column: an object's study is found by following edges up 
 
 **`people`**: `person_id`, `full_name`, `email`, `is_active`, `created_at`, `successor_person_id` (who takes over when someone leaves).
 
+### Insertion events (new in gopherDen)
+
+The one addition to the gopheR model, decided in DESIGN.md 3.4 (names are placeholders): an `insertion_event` table with one row per ingest, an `insertion_event_file` table linking each event to the files that explain it (stash JSON, agent session log, scripts; paths relative to the den root), and an `event_id` column on every table a stash writes to. Rows from dens migrated from gopheR belong to one initial legacy event.
+
 ---
 
 ## 3. Conventions
@@ -161,7 +165,7 @@ At ingestion, each result row gets its unit from the spec (`object_result_spec` 
 
 ### Spec changes are their own step
 
-Ingesting data never adds spec entries. A changeset that uses an unknown type, key or role fails validation, and the spec is updated separately (DESIGN.md, *Decided*). This differs from gopheR, which offered to add result keys and file roles interactively during ingest.
+Ingesting data never adds spec entries. A stash that uses an unknown type, key or role fails validation, and the spec is updated separately (DESIGN.md, *Decided*). This differs from gopheR, which offered to add result keys and file roles interactively during ingest.
 
 ### `den.yaml`
 
@@ -177,7 +181,7 @@ my_project/
 ├── .claude/commands/      ← den skills (/query-den, /fetch, /gather, ...)
 └── archive/
     ├── dens/              ← backups before each ingestion
-    └── ...                ← archived changesets, agent session files
+    └── ...                ← archived stashes, agent session files
 ```
 
 ---
@@ -208,4 +212,4 @@ Both keep provenance intact. Choose by whether the per-MAG numbers need to be qu
 
 ### When there are too many rows to write by hand
 
-Bulk tool outputs (coverage tables, taxonomy tables, assembly stats) should be turned into changeset rows by a script or an agent, not typed. Human-scale additions are the exception.
+Bulk tool outputs (coverage tables, taxonomy tables, assembly stats) should be turned into stash rows by a script or an agent, not typed. Human-scale additions are the exception.

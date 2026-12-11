@@ -4,10 +4,10 @@ The design for gopherDen, the rebuild of gopheR's data input and validation. It 
 
 gopheR (v0.9, frozen) lives at [jeffkimbrel/gopheR](https://github.com/jeffkimbrel/gopheR); file references to `R/...`, `inst/...` and `tests/...` below are to that repo unless noted.
 
-**In scope:** how data gets into a den, and how it's validated (bundles, ingestion, validation, the APIs around them, how agents and other languages use them).
+**In scope:** how data gets into a den, and how it's validated (stashes, formerly bundles; ingestion, validation, the APIs around them, how agents and other languages use them).
 **Locked:** the gopheR data model (objects, edges, results, workflows, files, people, spec tables, dens). This note keeps those concepts as they are.
 **Lesser scope:** GopherScout, where it shares the same rules or would benefit from them.
-**Amplicon: carried over, not redesigned.** The amplicon tables (`primer_set`, `asv`, `amplicon_asv`, `asv_taxonomy`, `asv_cluster`) are effectively fixed in the schema and in GopherScout, so they go into `gopherDen`'s `schema.sql` unchanged and migrated dens keep their data. Only the leftover `asv_batch` object type and its `edge_spec` row are dropped. The ingest functions (`read_amplicon()`, `read_taxonomy()`, `read_clustering()`, `trim_clustering()`, `restore_clustering()`) are ported more or less as is: apart from DBI/SQL they only use `gopher_con()`, `gopher_db_path()`, `backup_db()` and `find_den_root()`, which `gopherDen` replaces. They keep running after the amplicon/readset objects and workflow are created through a normal changeset. Bringing the ASV tables under triggers and check views, or giving them their own changeset type, is deferred.
+**Amplicon: carried over, not redesigned.** The amplicon tables (`primer_set`, `asv`, `amplicon_asv`, `asv_taxonomy`, `asv_cluster`) are effectively fixed in the schema and in GopherScout, so they go into `gopherDen`'s `schema.sql` unchanged and migrated dens keep their data. Only the leftover `asv_batch` object type and its `edge_spec` row are dropped. The ingest functions (`read_amplicon()`, `read_taxonomy()`, `read_clustering()`, `trim_clustering()`, `restore_clustering()`) are ported more or less as is: apart from DBI/SQL they only use `gopher_con()`, `gopher_db_path()`, `backup_db()` and `find_den_root()`, which `gopherDen` replaces. They keep running after the amplicon/readset objects and workflow are created through a normal stash. Bringing the ASV tables under triggers and check views, or giving them their own stash type, is deferred.
 
 **Decided (2026-12-03):** this is a rebuild, not a conversion. It happens in a **new repo and R package, `gopherDen`**: everything about building and validating a den. gopheR is frozen, not converted.
 
@@ -87,46 +87,88 @@ Three artifacts:
 - Numbered migration files (`migrations/0004_import_table.sql`), applied in order by any implementation.
 - GopherScout checks `user_version` and refuses, or opens read-only, when it doesn't recognize a version.
 
-### 3.2 Changeset format (JSON)
+### 3.2 Stash format (JSON)
 
-A bundle becomes one kind of **changeset**: a JSON document describing what to change. Table names and columns mirror the database (and today's sheet names), so it stays familiar. Sketch only:
+**Decided (2026-12-03).** The full specification is [`inst/stash/FORMAT.md`](inst/stash/FORMAT.md), with a complete example in `inst/stash/example.stash.json`; this section is the shape and the reasoning. Where they differ, FORMAT.md wins.
+
+A **stash** is one JSON file holding everything to insert in one go: the replacement for one or more Excel bundles. (**Named 2026-12-03**: the spiritual successor to the bundle; data prepared outside the den before it's taken in. A distinct name keeps legacy Excel bundles and new stashes unambiguous in migrated dens' archives and in agent prompts.) gopheR's `/fill-bundle` worked in stages (one bundle per object type), but there's no need to keep that: an agent may still *work* in stages, adding to the same file, but the result is one stash, one validation report and one **insertion event** (3.4).
+
+**Stashes only insert data.** No spec changes (those are edits to the den itself) and, in version 1, no corrections to existing rows.
+
+**Tables mirror the Excel sheets, which already mirrored the database tables**, minus database-generated columns (`edge_id`, `result_id`, `created_at`). Each table is an array of records. Two deliberate differences from the Excel bundle:
+- `object_type` and `object_subtype` are separate fields (Excel combined them as `type:subtype` so one dropdown worked; nothing to split here).
+- `edge_result` keeps Excel's natural key (`parent_id`, `child_id`, `edge_type`), since the edge has no `edge_id` until it's inserted.
+
+Missing optional fields are left out or `null`; there's no empty-string vs. `NA` distinction to get wrong.
 
 ```json
 {
-  "gopher_changeset": 1,
-  "schema_version": 4,
-  "kind": "data",
-  "import": {
-    "created_by": "jdoe",
-    "source": "fill-bundle",
-    "notes": "stage1-decisions.md"
+  "gopher_stash": 1,
+  "created_by": "kimbrel1",
+  "built_at": "2026-12-03T15:20:00Z",
+  "source": "burrow",
+  "notes": "ARW sites, samples, readsets, assemblies and MAGs",
+  "files": [
+    { "role": "session_log", "path": "archive/agent/2026-12-03_1520/session_log.md" },
+    { "role": "script",      "path": "archive/agent/2026-12-03_1520/build_stash.R" }
+  ],
+
+  "spec": {
+    "den_name": "ARW metagenomics",
+    "schema_version": 1,
+    "taken_at": "2026-12-03T15:19:00Z",
+    "object_type":             [ { "object_type": "site", "subtypes": ["raceway"] } ],
+    "edge_spec":               [ { "parent_type": "assembly", "child_type": "genome", "edge_type": "binned_from" } ],
+    "object_result_spec":      [ { "object_type": "genome", "key": "completeness", "value_type": "real", "unit": "%" } ],
+    "edge_result_spec":        [ { "edge_type": "mapped_to", "key": "mean_coverage", "value_type": "real", "unit": null } ],
+    "object_file_type_spec":   [ { "object_type": "readset", "file_role": "fastq_interleaved" } ],
+    "workflow_file_type_spec": [ { "file_role": "checkm_output" } ],
+    "external_db":             [ { "db_name": "NCBI" } ]
   },
-  "workflow": [
-    { "workflow_id": "megahit_ARW1_2025-03", "description": "MEGAHIT coassembly", "workflow_date": "2025-03-10" }
-  ],
-  "object": [
-    { "object_id": "mARW1_001", "object_type": "genome", "object_subtype": "MAG", "label": "ARW1 bin 1" }
-  ],
-  "edge": [
-    { "child_id": "mARW1_001", "edge_type": "binned_from", "parent_id": "ARW1_coassembly", "workflow_id": "metawrap_ARW1" }
-  ],
-  "object_result": [
-    { "object_id": "mARW1_001", "workflow_id": "checkm2_ARW1", "key": "completeness", "value": "94.2" }
-  ],
-  "corrections": [
-    { "op": "update", "table": "object", "id": "mARW1_002", "set": { "label": "ARW1 bin 2 (refined)" } },
-    { "op": "retire", "table": "object", "id": "mARW1_009", "reason": "duplicate of mARW1_003" }
-  ]
+
+  "existing": {
+    "people":   [ { "person_id": "kimbrel1", "full_name": "..." } ],
+    "workflow": [ { "workflow_id": "illumina_arw_2015-10", "description": "..." } ],
+    "object":   [ { "object_id": "ARW1", "object_type": "site", "object_subtype": "raceway" } ]
+  },
+
+  "people":        [],
+  "workflow":      [ { "workflow_id": "metaspades_ARW1_2020-02", "description": "MetaWRAP assembly (metaSPAdes v3.13.0) of ARW1 co-assembly", "workflow_date": "2020-02-28" } ],
+  "object":        [ { "object_id": "ARW1", "object_type": "site", "object_subtype": "raceway", "label": "ARW raceway pond 1" } ],
+  "edge":          [ { "child_id": "mARW1_001", "edge_type": "binned_from", "parent_id": "ARW1_coassembly", "workflow_id": "metawrap_ARW1" } ],
+  "object_result": [ { "object_id": "mARW1_001", "workflow_id": "checkm2_ARW1", "key": "completeness", "value": "94.2" } ],
+  "edge_result":   [],
+  "object_file":   [ { "object_id": "ARW1_20151027_reads", "file_role": "fastq_interleaved", "file_path": "/data/ARW/ARW1_20151027.fastq.gz", "workflow_id": "illumina_arw_2015-10" } ],
+  "workflow_file": [],
+  "external_id":   []
 }
 ```
 
-Notes:
-- `object_type` and `object_subtype` are separate fields (no `type:subtype` string to split).
-- `kind: "spec"` changesets add or change spec entries. Data changesets never touch the spec.
-- `corrections` gives fixes a validated, recorded path instead of ad hoc SQL. Which operations to support (update, retire, supersede a result) is an open question; deletes probably stay rare and explicit.
-- Each changeset becomes an import record (see *Import provenance* on the roadmap), so every object, and possibly every edge, result and file, can point at the changeset that created it.
-- A JSON Schema is generated on demand from the den's spec tables, so agents and editors can check a changeset before submitting it.
-- Excel remains a **view**: render a changeset as a workbook for review, and read an edited workbook back into a changeset. It's never the format the system is built around.
+The parts:
+
+- **Envelope** (top-level fields): format version, who built it (`created_by`), when (`built_at`), what built it (`source`), notes, and `files`: paths to the things that explain how the stash came about (agent session log, decision notes, scripts). It becomes the insertion event's row (3.4). `created_by` is also the default for rows that don't set their own (the replacement for gopheR's `default_user`); rows may still name a different person, since not everything in one event is always one person's.
+- **`spec`**: a snapshot of the den's vocabulary when the stash was started, *with* its structure (which keys go with which object types, which edge types go between which types), unlike the flat lists on gopheR's hidden spec sheet. Always included. Used by the Excel converter for dropdowns without needing the den, by agents and reviewers to see allowed values, and by ingest to warn if the den's spec has changed since. **Never enforced:** validation always uses the den's own spec tables and triggers.
+- **`existing`**: read-only context about records already in the den. **`people` is always filled**, so that an agent writing "jeff" can see that the den only has "jeffk" and ask, instead of creating a near-duplicate person. Existing workflows and objects are included only on request (they can be thousands of rows). Ingest never inserts from `existing`; it may check that those records are still there.
+- **Tables** (`people`, `workflow`, `object`, `edge`, `object_result`, `edge_result`, `object_file`, `workflow_file`, `external_id`): rows to insert, always new. Insertion order is fixed by gopherDen (people → workflows → objects → edges → results → files → external ids), not by the file.
+
+**How a stash is made:** an R function (e.g. `new_stash(den, existing = FALSE)`) writes a starter file with the envelope, `spec` and `existing$people` filled and every table empty. The agent (or a script) fills the tables and runs `validate_stash()`; the user reviews (optionally as an Excel workbook, converted back to JSON if edited); then `ingest_stash()`.
+
+**Other notes:**
+- A JSON Schema can be generated on demand from the den's spec tables, so agents and editors can check a stash's structure before validating it.
+- Excel remains a **view**: render a stash as a workbook for review, and read an edited workbook back into a stash. It's never the format the system is built around.
+- No prefilled rows: a starter file's tables are empty. (gopheR's `write_bundle()` prefilled ten suggested workflow ids, which nearly every archived bundle carried as unused rows.)
+- Corrections to existing rows (update, retire, supersede a result) are deferred; if added later, they'd be a new `kind` of stash, still recorded as an insertion event.
+
+**Tested against real data (2026-12-03).** All 12 archived bundles from a gopheR den were converted to stashes, with the spec snapshot and people taken from the newest gopheR den (`gopher_demo_den`). Every bundle mapped onto the format without structural problems (largest: 3,449 results, 575 KB). What the test changed or surfaced:
+
+- **`created_by` is required in the envelope.** Results-only bundles have no `created_by` column anywhere, so it can't be inferred from rows; `new_stash()` fills it.
+- **The spec snapshot must identify the den properly.** Both test dens' files are named `gopher.den`, so a file name says nothing. Record the den's project name (from `den.yaml`) and schema version (`user_version`).
+- **Real dens are on different schema versions with nothing recording which.** The older den has no `external_db`/`external_id` tables (added in gopheR v0.9.0). Confirms the need for `user_version` and migrations that cope with missing optional tables.
+- **Real dens still have the `asv_batch` object type** (the demo den, with six subtypes), so the gopheR → gopherDen migration must remove it from existing dens, not just leave it out of `schema.sql`.
+- **Float noise is already in the dens:** 96 results like `0.152000000000001` and `22.0555555555556` (unit conversions and averages computed upstream). A stash stores values as given, so it neither causes nor fixes this. Candidates: the agent rounds computed values to sensible precision before writing a stash, and validation warns on implausibly many decimal places.
+- **No subtype is stored as `NULL`** and is currently allowed for every type, even types that define subtypes (the composite foreign key is skipped when the subtype is `NULL`). Whether some types should require a subtype is a validation-rule question for phase 2.
+
+The throwaway converter and its output live outside the repo (`Dropbox/working/gopheR/refactor/`), since the bundles contain real paths and usernames.
 
 ### 3.3 Validation report (JSON)
 
@@ -135,7 +177,7 @@ Every validator returns the same structure, with all problems collected in one p
 ```json
 {
   "ok": false,
-  "changeset": "bundle_stage2.json",
+  "stash": "pond_mags.stash.json",
   "schema_version": 4,
   "problems": [
     { "code": "edge_type_not_allowed", "severity": "error", "table": "edge", "row": 12,
@@ -148,11 +190,28 @@ Every validator returns the same structure, with all problems collected in one p
 }
 ```
 
-- `code` values are stable and documented, so agents can act on them (e.g. `result_key_not_in_spec` → propose a spec changeset).
+- `code` values are stable and documented, so agents can act on them (e.g. `result_key_not_in_spec` → tell the user which spec entries to add to the den).
 - The R API prints this nicely with cli; Python and agents read the JSON; GopherScout can render it.
 - GopherScout's Integrity tab could use the same codes for checks on an existing den.
 
 ---
+
+### 3.4 Insertion events
+
+**Decided (2026-12-03).** Every ingest is recorded as an **insertion event**, and every row it inserts points back to it. This is the "import provenance" idea from the old roadmap: when something looks wrong, you can find which ingest added it and read how that stash was put together. (Table and column names are placeholders; they may get gopher-themed names later.)
+
+- **`insertion_event`**: one row per ingest. `event_id` (auto-incrementing integer), `inserted_at` (set by the database), `created_by` (FK to `people`: who ran the ingest), `source`, `notes`, `stash_format`, `built_at`, `spec_taken_at`, and row counts per table.
+- **`insertion_event_file`**: the files that explain an event, one row each: `event_id`, `role` (`stash`, `session_log`, `decisions`, `script`, ...), `path`. A separate table because one agent session produces many files of different kinds (a real gopheR session folder has scripts, summaries, logs and bug reports), and because one session can produce several events. Same pattern as `object_file`.
+- **`event_id` column on every table a stash writes to:** `people`, `workflow`, `object`, `edge`, `object_result`, `edge_result`, `object_file`, `workflow_file`, `external_id`. One integer column each; it answers "which event added this result?" and "show me everything from event 12" for all of them.
+- **The stash itself is not stored in the den.** It stays on disk in the den folder: ingest copies the stash JSON into the den's `archive/stashes/` (as gopheR did with bundles) and records it as the event's `stash` file. Paths are stored **relative to the den root**, so they stay valid when the den folder is moved or cloned. The agent's session files already live under `archive/agent/`. These files travel with the den *folder* (git), not with the `.den` file alone.
+- **Legacy event.** Migrating a gopheR den creates one initial event ("migrated from gopheR v0.9") and stamps every existing row with it, so no `event_id` is ever empty. Archived gopheR bundles and agent session folders can be linked to it as files.
+- Rows keep their own `created_by` where the table has one (`object`, `workflow`): who made the object, which defaults to the envelope's `created_by` but can differ from who ran the ingest.
+- **Demo data as event 0** (proposed 2026-12-03). A new den can start with an invented demo dataset so people can explore it in GopherScout and try queries right away, then remove it for a clean slate:
+  - The demo dataset is a stash (or a few) shipped in the package; `initialize_den(..., demo = TRUE)` ingests it through the normal ingest path, so it always obeys the rules and exercises validation end to end.
+  - `insertion_event` gets a `kind` column (`demo`, `legacy`, `stash`) so special events are told apart by meaning, not by number; the demo event is `event_id` 0 by convention.
+  - `remove_demo_data(den)` deletes every row from the demo event in foreign-key order (results, files, edges, then objects, workflows, people). It refuses, listing the rows involved, if real data has since been attached to demo records (e.g. a real sample linked to the demo study).
+  - The spec entries the demo uses stay after removal: they're a reasonable starting vocabulary, and pruning the spec is a separate decision.
+  - The same dataset serves as gopherDen's test data and as a ready-made den for GopherScout screenshots and docs.
 
 ## 4. Where validation lives: three layers
 
@@ -203,9 +262,9 @@ Limits: triggers stop at the first failure, give terse messages, and need matchi
 
 ### Layer 2 — the validator (full report before writing)
 
-Checks a whole changeset against the den and returns the report in 3.3: every problem, with row and column, before anything is written. It covers everything Layer 1 does (so users see all errors at once, not the first trigger failure) plus checks that need the whole changeset: duplicate ids within it, references to objects created in the same changeset, ordering.
+Checks a whole stash against the den and returns the report in 3.3: every problem, with row and column, before anything is written. It covers everything Layer 1 does (so users see all errors at once, not the first trigger failure) plus checks that need the whole stash: duplicate ids within it, references to objects created in the same stash, ordering.
 
-**Written in SQL too, as validation queries over staging tables.** The changeset is loaded into temporary staging tables (`stage_object`, `stage_edge`, ...), and a set of `SELECT` queries returns every violation with its row number. In-bundle references check `object` plus `stage_object`. Example (tested on a copy of the starter den):
+**Written in SQL too, as validation queries over staging tables.** The stash is loaded into temporary staging tables (`stage_object`, `stage_edge`, ...), and a set of `SELECT` queries returns every violation with its row number. In-bundle references check `object` plus `stage_object`. Example (tested on a copy of the starter den):
 
 ```sql
 SELECT e.row, 'edge_type_not_allowed' AS code, 'edge_type' AS col,
@@ -224,7 +283,7 @@ So **each spec rule is written twice in SQL**: once as a trigger (Layer 1, the g
 
 - **Triggers** are stored in the den by definition.
 - **Validation queries are stored as views** (e.g. `gopher_check_edge_spec`) over **staging tables that also live in the den** (`gopher_stage_object`, `gopher_stage_edge`, ...). The staging tables are ordinary tables, empty except during an ingest. They can't be `TEMP` tables: a view stored in the den that refers to a temp table is saved, but fails with `no such table: main.<name>` on every later connection (tested).
-- Ingest from any language is then: `BEGIN` → insert the changeset into the staging tables → `SELECT` from the check views → `ROLLBACK` if there are errors, otherwise copy staging rows into the real tables and clear the staging tables → `COMMIT`. Rolling back also empties the staging tables (tested).
+- Ingest from any language is then: `BEGIN` → insert the stash into the staging tables → `SELECT` from the check views → `ROLLBACK` if there are errors, otherwise copy staging rows into the real tables and clear the staging tables → `COMMIT`. Rolling back also empties the staging tables (tested).
 - The package keeps the `.sql` source files (`schema.sql`, migrations) that create these objects; the den holds the live copies.
 - The same idea covers checks on **existing** data: views such as `gopher_check_existing_edges` over the real tables. Anyone can `SELECT` from them, and GopherScout's Integrity tab could read them instead of reimplementing the checks in JavaScript.
 - GopherScout and other browsers should hide `gopher_stage_*` tables and `gopher_check_*` views from normal table lists. In normal use the validation queries catch everything first and the triggers rarely fire; the triggers exist for writes that skip validation (direct SQL fixes, agents, a future GopherScout write mode).
@@ -239,14 +298,14 @@ Costs to manage:
 Things SQLite can't know: does the file exist, does the checksum match, is the path reachable. These produce warnings, run only where the files are, and never block ingestion of metadata (matching *consolidate_files* and `/gather`'s tiers).
 
 Two different things to keep apart:
-- **A checksum value is data.** It goes in the changeset's `object_file` rows and into the den. Compute it when the bundle is *built*, where the files are (often an HPC node the ingesting machine can't reach).
-- **"Path not found" or "checksum mismatch" is a check result.** It goes in the report as a warning, never into the changeset or the den.
+- **A checksum value is data.** It goes in the stash's `object_file` rows and into the den. Compute it when the stash is *built*, where the files are (often an HPC node the ingesting machine can't reach).
+- **"Path not found" or "checksum mismatch" is a check result.** It goes in the report as a warning, never into the stash or the den.
 
 ### The ingest pipeline end to end
 
 | Step | Done by |
 |---|---|
-| Read the changeset (JSON, or Excel through the adapter) into one data frame per table | Outer code (R: `jsonlite::fromJSON()` / `read.xlsx()`) |
+| Read the stash (JSON, or Excel through the adapter) into one data frame per table | Outer code (R: `jsonlite::fromJSON()` / `read.xlsx()`) |
 | Write them to temporary staging tables | Outer code (`DBI::dbWriteTable(..., temporary = TRUE)`) |
 | Spec and reference checks | SQL validation queries (Layer 2) |
 | Path and checksum checks, where reachable | Outer code (Layer 3) |
@@ -273,9 +332,9 @@ Considerations:
 
 - **Who are the new users?** If they mostly use R or work through an agent, A is enough. If many want Python without R installed, B is the only option that delivers that.
 - **Maintainer load.** A Python front end to an R back end (A) is a second layer to maintain; B is a bigger rewrite but leaves one implementation everywhere.
-- **The contract makes this reversible.** With schema, changeset and report defined as data (section 3) and Layer 1 in the database, starting with A and moving to B later doesn't break dens, changesets or agents.
+- **The contract makes this reversible.** With schema, stash and report defined as data (section 3) and Layer 1 in the database, starting with A and moving to B later doesn't break dens, stashes or agents.
 
-**Decided (2026-12-03):** R stays the implementation of the outer code: `initialize_den()`, reading changesets, staging, backups, ingest. Adding data to a den requires an R session, and that's accepted; reading a den needs no R (it's SQLite). Python implementations are deferred until there's real demand. If that comes, the first candidate is a small native Python version of the outer code (most likely for building bundles on HPC), running the same `.sql` files and test fixtures. Not a Python front end that calls R, which would need both installed and add a layer to maintain.
+**Decided (2026-12-03):** R stays the implementation of the outer code: `initialize_den()`, reading stashes, staging, backups, ingest. Adding data to a den requires an R session, and that's accepted; reading a den needs no R (it's SQLite). Python implementations are deferred until there's real demand. If that comes, the first candidate is a small native Python version of the outer code (most likely for building bundles on HPC), running the same `.sql` files and test fixtures. Not a Python front end that calls R, which would need both installed and add a layer to maintain.
 
 **Original recommendation:** build the contract and Layer 1 first, implemented in R (option A). That gets most of the benefit immediately, since every tool that writes to the den becomes safe, and none of it is thrown away if B comes later. Revisit B once there's real demand from people without R, or when GopherScout write mode is next.
 
@@ -290,13 +349,14 @@ Explicit den handle, no hidden global state (a default-den convenience can still
 ```r
 den <- den_open("~/projects/my_project")
 
-report <- validate_changeset(den, "bundle_stage2.json")   # returns the report; prints nicely
-ingest_changeset(den, "bundle_stage2.json")                # validates, backs up, writes in one transaction
+new_stash(den, "pond_mags.stash.json", existing = FALSE)     # starter file: envelope, spec, existing people
+report <- validate_stash(den, "pond_mags.stash.json")        # returns the report; prints nicely
+ingest_stash(den, "pond_mags.stash.json")                    # validates, backs up, writes in one transaction, records the event
 
-render_review_workbook("bundle_stage2.json", "review.xlsx")   # Excel as a view
-changeset_from_workbook("review.xlsx", "bundle_stage2.json")  # edited review copy back to JSON
+render_review_workbook("pond_mags.stash.json", "review.xlsx")    # Excel as a view
+stash_from_workbook("review.xlsx", "pond_mags.stash.json")   # edited review copy back to JSON
 
-json_schema(den, "bundle.schema.json")                        # generated from spec tables
+json_schema(den, "stash.schema.json")                        # generated from spec tables
 ```
 
 ### CLI
@@ -304,9 +364,9 @@ json_schema(den, "bundle.schema.json")                        # generated from s
 One command any language or agent can call, with JSON output:
 
 ```
-gopher validate bundle_stage2.json --den ~/projects/my_project --json
-gopher ingest   bundle_stage2.json --den ~/projects/my_project
-gopher schema   --den ~/projects/my_project > bundle.schema.json
+gopher validate pond_mags.stash.json --den ~/projects/my_project --json
+gopher ingest   pond_mags.stash.json --den ~/projects/my_project
+gopher schema   --den ~/projects/my_project > stash.schema.json
 gopher migrate  --den ~/projects/my_project
 ```
 
@@ -317,20 +377,20 @@ Mirrors the R API. Under option A it calls the CLI; under option B it calls the 
 ```python
 import gopher
 den = gopher.open("~/projects/my_project")
-report = den.validate("bundle_stage2.json")
-den.ingest("bundle_stage2.json")
+report = den.validate("pond_mags.stash.json")
+den.ingest("pond_mags.stash.json")
 ```
 
 ### Agents
 
-- Agents write a JSON changeset, run `gopher validate ... --json`, read the problem codes, fix, repeat, then ask the user to approve before `gopher ingest`.
+- Agents write a JSON stash, run `gopher validate ... --json`, read the problem codes, fix, repeat, then ask the user to approve before `gopher ingest`.
 - Optionally an MCP server exposing `validate`, `ingest`, `schema`, and read-only `query` as tools, so agents don't have to be taught the API in a long prompt.
 - `/fill-bundle` shrinks to the part that's actually about judgment: interpreting a folder of tool outputs, proposing objects/edges/results, and explaining its decisions.
 
 ### GopherScout
 
 - Checks `user_version` on open.
-- Renders validation reports (and could validate a changeset dropped onto the window).
+- Renders validation reports (and could validate a stash dropped onto the window).
 - Integrity tab shares problem codes with the validator.
 - Under option B, write mode uses the shared core.
 
@@ -338,21 +398,20 @@ den.ingest("bundle_stage2.json")
 
 ## 7. Other improvements a rebuild enables
 
-- **Import records from day one.** Every changeset is recorded, with its file and the agent's decision notes (`stage{N}-decisions.md` already exists).
-- **Shared test fixtures.** A folder of example changesets, each with its expected report. Every implementation (R, CLI, Python, a future Rust core) must produce the same reports. This is what keeps multiple front ends honest.
-- **Spec changes as their own reviewed step.** Spec changesets, validated and recorded like data changesets.
+- **Insertion events from day one** (3.4). Every ingest is recorded, every row points to its event, and each event links to its stash and the agent's session files.
+- **Shared test fixtures.** A folder of example stashes, each with its expected report. Every implementation (R, CLI, Python, a future Rust core) must produce the same reports. This is what keeps multiple front ends honest.
 - **Migrations as a normal operation** (`gopher migrate`), with a backup first.
-- **Diffable history.** The post-ingestion SQL dump (roadmap) fits naturally once there's a changeset log to go with it.
+- **Diffable history.** The post-ingestion SQL dump (roadmap) fits naturally once there's a stash log to go with it.
 
 ---
 
 ## 8. A bigger idea, probably too big
 
-Make **text files in git the den's source of truth**: the changeset log, or per-table JSON/TSV, with the SQLite file rebuilt from them.
+Make **text files in git the den's source of truth**: the stash log, or per-table JSON/TSV, with the SQLite file rebuilt from them.
 
 - For: real diffs, reviewable pull requests for data changes, a path to merging dens and to a central lab database.
 - Against: a very different mental model for users, rebuilds get slow for large dens, and GopherScout would need to build the database or open a cache.
-- Middle ground: keep SQLite as the source of truth, and commit the changeset log plus a SQL dump next to it. That gets most of the reviewability at a fraction of the cost.
+- Middle ground: keep SQLite as the source of truth, and commit the stash log plus a SQL dump next to it. That gets most of the reviewability at a fraction of the cost.
 
 ---
 
@@ -362,19 +421,19 @@ Converting gopheR in place would mean a long period with two ingest paths and fu
 
 **gopheR:** tag the current state (`v0.9.x`) and freeze it, bug fixes only. Existing dens keep working with it until they're migrated.
 
-**Phases for `gopherDen`:**
+**Phases for `gopherDen`** (BUILD.md breaks these into functions, in build order):
 
-1. **Contract.** `schema.sql` written from the current starter den (minus amplicon leftovers like `asv_batch`), with `user_version` set and a migration runner. Changeset and report formats defined, with a first set of example fixtures.
+1. **Contract.** `schema.sql` written from the current starter den (minus amplicon leftovers like `asv_batch`, plus `insertion_event`, `insertion_event_file` and the `event_id` columns), with `user_version` set and a migration runner. Stash and report formats specified, with a first set of example fixtures.
 2. **One rule end to end.** The edge-spec rule as trigger + check view + fixtures, run from R. Then result keys, file roles, edge-result keys.
-3. **Ingest.** Staging tables and check views in the den; `validate_changeset()` / `ingest_changeset()`; the report object; import records; backups. No interactive prompts; no spec changes during ingest; spec changesets as their own step.
-4. **Den setup.** `initialize_den()` and template dens built from `schema.sql`.
+3. **Ingest.** Staging tables and check views in the den; `new_stash()` / `validate_stash()` / `ingest_stash()`; the report object; insertion events; backups. No interactive prompts; stashes never change the spec.
+4. **Den setup.** `initialize_den()` and template dens built from `schema.sql`. Optional demo dataset ingested as event 0, and `remove_demo_data()` (3.4).
 5. **Excel converters only.** JSON → review workbook and workbook → JSON. No other Excel code.
 6. **Migration from gopheR dens.** Upgrade a 0.9 den to `gopherDen`'s schema: add `user_version`, triggers, views and staging tables. It must first run the check views against existing data and report violations, since triggers can't be added to a den that already breaks the rules.
-7. **Agents.** Rewrite `/fill-bundle` to write JSON changesets and use the validation report. `/gather`, `/fetch` and `/query-den` mostly read the den and change little.
+7. **Agents.** Rewrite `/fill-bundle` to write JSON stashes and use the validation report. `/gather`, `/fetch` and `/query-den` mostly read the den and change little.
 8. **Amplicon port.** Move the amplicon functions over with minimal changes, pointed at `gopherDen`'s connection and backup helpers.
 9. **Later, if needed.** CLI, Python, Rust core (section 5), amplicon redesign.
 
-**Carrying over gopheR's tests:** the ~1,900 lines of tests encode a year of edge cases. Don't port the code; turn each case into a known-good or known-bad changeset fixture for the new validator.
+**Carrying over gopheR's tests:** the ~1,900 lines of tests encode a year of edge cases. Don't port the code; turn each case into a known-good or known-bad stash fixture for the new validator.
 
 **Logistics to settle:**
 - Where ROADMAP.md, DETAILS.md and the shared README framing live once `gopherDen` exists (they're in gopheR today and GopherScout links there).
@@ -390,23 +449,24 @@ These items were on the gopheR roadmap and are now covered by this design, so th
 
 | Former roadmap item | Where it lives now |
 |---|---|
-| JSON as the primary bundle format | Changeset format (3.2); Excel converters only (phase 5) |
-| No spec changes during ingest | Spec changesets separate from data changesets (3.2, phase 3) |
+| JSON as the primary bundle format | Stash format (3.2); Excel converters only (phase 5) |
+| No spec changes during ingest | Stashes only insert data; spec changes are edits to the den (3.2) |
+| Import provenance | Insertion events (3.4) |
 | Unit enforcement | Layer 1/2 candidate rule (section 4, decision 2) |
 | Starter den `asv_batch` leftovers | Dropped when `schema.sql` is written (phase 1) |
 
-Items with open questions beyond this design (import provenance details, agent-run ingest, wildcard object type, Python, GopherScout write mode) stay in ROADMAP.md and point back here.
+Items with open questions beyond this design (agent-run ingest, wildcard object type, Python, GopherScout write mode, showing events in GopherScout) stay in ROADMAP.md and point back here.
 
 ---
 
 ## 11. Decisions to make
 
-1. Is the changeset + report contract the right foundation? Anything missing from the sketches?
+1. ~~Stash format~~ Decided (3.2). Still open: the validation report format (3.3).
 2. ~~Triggers or not?~~ Decided: yes. Every spec rule as both a trigger and a validation query. Still open: exactly which rules (edge type, result key, file role, edge-result key are clear; unit and value type to decide).
-3. Corrections: which operations (update, retire, supersede)? Are deletes ever allowed?
-4. Should edges, results and files point at their import record, or only objects?
+3. Corrections: deferred (not in stash version 1). When they come: which operations (update, retire, supersede), and are deletes ever allowed?
+4. ~~Which tables point at their import?~~ Decided: every table a stash writes to gets an `event_id` (3.4).
 5. ~~Engine~~ Decided: R for the outer code; Python deferred. Still open: what would justify a Rust core later (most likely GopherScout write mode).
 6. ~~Keep accepting Excel through an adapter?~~ Decided: `gopherDen` has no Excel ingest code, only JSON ↔ Excel converters. An edited review workbook is converted back to JSON before ingest.
 7. CLI only, or CLI plus an MCP server for agents?
-8. Is the "text as source of truth" idea worth exploring, or is changeset log + SQL dump enough?
+8. Is the "text as source of truth" idea worth exploring, or is stash log + SQL dump enough?
 9. Backward compatibility: decided that gopheR 0.9 is frozen and dens move over through a migration (phase 6). Still open: how long gopheR 0.9 stays supported, and whether GopherScout keeps opening unmigrated dens indefinitely.

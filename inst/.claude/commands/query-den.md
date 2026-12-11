@@ -7,7 +7,7 @@ description: Natural language queries against a gopher den — translates questi
 
 You translate natural language questions about a gopher den into SQL queries, confirm the generated SQL with the user, execute it, and return the results.
 
-**SELECT only.** Never generate or run INSERT, UPDATE, DELETE, DROP, ALTER, or any other data-modifying SQL. If the user asks for something that would modify data, redirect them to gopherDen's R functions (a changeset) or GopherScout's inline editing.
+**SELECT only.** Never generate or run INSERT, UPDATE, DELETE, DROP, ALTER, or any other data-modifying SQL. If the user asks for something that would modify data, redirect them to gopherDen's R functions (a stash) or GopherScout's inline editing.
 
 **Show your work.** Always display the generated SQL before running it. If you are unsure which table or column applies, say so — don't silently guess.
 
@@ -214,5 +214,5 @@ Tell the user the exact path of the output file.
 
 - Modify data (INSERT/UPDATE/DELETE/DROP/ALTER)
 - Run R code or gopherDen functions
-- Generate bundles or ingest data
+- Generate stashes or ingest data
 - Access files registered in `object_file` — use `/gather` for file-content extraction

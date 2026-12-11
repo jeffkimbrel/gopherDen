@@ -8,15 +8,9 @@ The rebuild itself (schema, validation, ingest, Excel converters, migration from
 
 ## gopherDen — Data / Schema
 
-### Import provenance
+### Gopher-themed names for insertion events
 
-Every changeset becomes an import record (DESIGN.md 3.2). Problems can then be traced back to the import step, and the reasoning behind an agent-generated object can be reviewed later.
-
-- Each object links to the import that created it
-- The import record holds the original changeset and, when an agent built it, the agent's decision notes (gopheR's `/fill-bundle` already writes a `stage{N}-decisions.md` per stage)
-- GopherScout shows an object's import in the detail panel
-
-**Open questions:** a separate import table plus an `import_id` column on `object` (keeps the graph clean), or a reserved object type (shows in the graph, but adds an edge per object)? Should edges, results and files also point at their import, or only objects? Store the changeset and notes inside the `.den` (self-contained, but bigger) or only a path into `archive/`? Backfill imports for dens migrated from gopheR, from the bundles in their `archive/`?
+`insertion_event`, `insertion_event_file` and `event_id` (DESIGN.md 3.4) are placeholder names; pick gopher-themed ones before the schema is released, since renaming tables after dens exist means a migration.
 
 ---
 
@@ -77,7 +71,7 @@ GopherScout's built-in graph is intentionally capped at ~200 nodes for interacti
 
 ### Post-ingestion SQL dump
 
-After ingestion, write a diffable SQL text dump to `archive/dens/` so git tracks readable history instead of binary snapshots. Pairs with the changeset log (DESIGN.md section 7).
+After ingestion, write a diffable SQL text dump to `archive/dens/` so git tracks readable history instead of binary snapshots. Pairs with the stash log (DESIGN.md section 7).
 
 ---
 
@@ -85,7 +79,7 @@ After ingestion, write a diffable SQL text dump to `archive/dens/` so git tracks
 
 ### Agent skills
 
-`/query-den`, `/fetch` and `/gather` are in `inst/.claude/commands/` (they only query the den with SQL, so they carried over from gopheR unchanged apart from wording). `/fill-bundle` is still in gopheR's `inst/.claude/commands/`; the rebuild rewrites it for JSON changesets (DESIGN.md phase 7).
+`/query-den`, `/fetch` and `/gather` are in `inst/.claude/commands/` (they only query the den with SQL, so they carried over from gopheR unchanged apart from wording). `/fill-bundle` is still in gopheR's `inst/.claude/commands/`; the rebuild rewrites it for JSON stashes (DESIGN.md phase 7).
 
 - **Rename `/fill-bundle` to something gopher-y** that says the den is growing because data is being added. Candidates: `/burrow` (preferred: extending the den) or `/dig` (but "dig into the data" reads as extraction, the opposite job). Do the rename as part of the phase 7 rewrite.
 - **Merge `/fetch` and `/gather` into one skill.** Both pull data out of a den: `fetch` filters, traverses and aggregates results and graph data; `gather` follows `object_file` registrations and generates file-extraction scripts to run where the data lives. The merged skill keeps both modes and decides which applies (or asks). Name candidate: `/forage` (bringing data back to the den's user), pairing with `/burrow` for adding data.
@@ -96,16 +90,16 @@ After ingestion, write a diffable SQL text dump to `archive/dens/` so git tracks
 
 ### Agent runs the ingest
 
-In gopheR, `/fill-bundle` stops at a validated draft and hands off to the user to ingest. Add a hands-off mode where, after the user approves the draft, the agent runs the real ingest itself (`ingest_changeset()`). R must still be installed; the user just no longer runs code by hand. Backups and transaction safety stay the safety net.
+In gopheR, `/fill-bundle` stops at a validated draft and hands off to the user to ingest. Add a hands-off mode where, after the user approves the draft, the agent runs the real ingest itself (`ingest_stash()`). R must still be installed; the user just no longer runs code by hand. Backups and transaction safety stay the safety net.
 
 - Relies on ingest having no interactive prompts and no spec changes (DESIGN.md phase 3), so an agent-run ingest either succeeds or fails cleanly with a report
-- The agent must ingest exactly the changeset the user approved, including any fixes made in the Excel review copy and converted back to JSON
+- The agent must ingest exactly the stash the user approved, including any fixes made in the Excel review copy and converted back to JSON
 
 ---
 
 ### Python implementation
 
-*Deferred* (DESIGN.md section 5). If people who don't use R need to write to dens, the first candidate is a small native Python version of the outer code (most likely for building changesets on HPC), running the same SQL in the den and the same test fixtures. Not a Python front end that calls R. Reading a den from Python needs nothing: it's SQLite. A short "using a den from Python" README section covers that.
+*Deferred* (DESIGN.md section 5). If people who don't use R need to write to dens, the first candidate is a small native Python version of the outer code (most likely for building stashes on HPC), running the same SQL in the den and the same test fixtures. Not a Python front end that calls R. Reading a den from Python needs nothing: it's SQLite. A short "using a den from Python" README section covers that.
 
 ---
 
@@ -113,7 +107,7 @@ In gopheR, `/fill-bundle` stops at a validated draft and hands off to the user t
 
 ### Amplicon redesign
 
-The amplicon functions are ported more or less as is during the rebuild (DESIGN.md phase 8). Later: bring the ASV tables under triggers and check views, or give amplicon data its own changeset type. Design notes from gopheR are in its `AMPLICON_PLANNING.md`.
+The amplicon functions are ported more or less as is during the rebuild (DESIGN.md phase 8). Later: bring the ASV tables under triggers and check views, or give amplicon data its own stash type. Design notes from gopheR are in its `AMPLICON_PLANNING.md`.
 
 ---
 
@@ -165,8 +159,8 @@ GopherScout's README and gopherDen's README should share the ecosystem framing (
 - Open both gopheR dens (no `user_version`) and gopherDen dens during the transition; check `user_version` and refuse, or open read-only, on versions it doesn't recognize
 - Hide `gopher_stage_*` tables and `gopher_check_*` views from normal table lists
 - Integrity tab: read the den's `gopher_check_*` views instead of reimplementing checks in JavaScript
-- Render gopherDen validation reports (and possibly validate a changeset dropped onto the window)
-- Point README links at gopherDen instead of gopheR (the current gopheR roadmap link also uses `blob/main`, but gopheR's branch is `master`, so it 404s)
+- Render gopherDen validation reports (and possibly validate a stash dropped onto the window)
+- Show insertion events (DESIGN.md 3.4): an object's (or result's, file's) event in the detail panel, with links to the event's files (stash, agent session log, scripts); possibly an Events tab listing every ingest
 
 ---
 

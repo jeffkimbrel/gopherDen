@@ -6,7 +6,7 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 
 | Layer | What | Where |
 |---|---|---|
-| gopherDen | This package: create dens, validate and ingest changesets | `~/repos/gopherDen` |
+| gopherDen | This package: create dens, validate and ingest stashes | `~/repos/gopherDen` |
 | Den | A project git repo holding a `.den` SQLite file, `den.yaml` and `archive/` | One per project |
 | GopherScout | Tauri desktop app (Rust + vanilla JS) that browses dens; shares this repo's ROADMAP.md | `~/repos/gopherscout` |
 | gopheR | The predecessor, **frozen at v0.9**. Reference only: old code, tests (a source of fixture cases), the starter den, `/fill-bundle`, AMPLICON_PLANNING.md. Don't reuse its code wholesale | `~/repos/gopheR` |
@@ -25,24 +25,31 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 
 - **The `.den` is self-contained.** Structure, vocabulary and rules all live in the database, so any language or tool can read and check a den without R.
 - **Each spec rule exists twice in SQL, both inside the den:** a trigger (the guard that's always on) and a `gopher_check_*` view over `gopher_stage_*` staging tables (the full report people see). Keep each pair in agreement, with test fixtures covering both. Staging tables are ordinary tables, empty except during an ingest (views stored in the den can't use TEMP tables).
-- **Changesets are JSON.** Excel exists only as converters (JSON → review workbook, workbook → JSON). No Excel ingest code.
-- **Ingest:** read changeset → staging tables → check views (+ path/checksum checks in R) → report; stop on errors → backup → insert from staging in one transaction → record the import.
-- **No spec changes during ingest.** Unknown types, keys or roles fail validation; spec changes are a separate step.
+- **Stashes are JSON.** Excel exists only as converters (JSON → review workbook, workbook → JSON). No Excel ingest code.
+- **Ingest:** read stash → staging tables → check views (+ path/checksum checks in R) → report; stop on errors → backup → insert from staging in one transaction → record the import.
+- **Stashes only insert data** (no spec changes, no corrections in v1). Unknown types, keys or roles fail validation; spec changes are edits to the den itself.
+- **Every ingest is an insertion event**: an `insertion_event` row (from the stash's envelope), linked files (stash, agent session log, scripts) and an `event_id` on every inserted row. Stashes stay on disk in the den folder, not inside the `.den`.
 - **R is the outer code** (reading files, staging, backups, path/checksum checks, reports). Python is deferred.
 - **Schema as text:** `inst/sql/schema.sql` plus numbered migrations, with `PRAGMA user_version` as the schema version. Dens from gopheR are upgraded by a migration that first reports existing rule violations.
-- **Phases** are in DESIGN.md section 9; check there for what's next.
+- **Phases** are in DESIGN.md section 9; the function-by-function build order is in BUILD.md. Check BUILD.md for what's next.
 
 ## Key documents
 
 - **DATA_MODEL.md**: tables, columns, conventions, modeling guidance. The locked part.
+- **inst/stash/FORMAT.md**: the stash format (the JSON file of new data a den ingests), with `example.stash.json`. Ships with the package so den agents can read it.
 - **DESIGN.md**: the rebuild's design and decisions (marked **Decided** with a date). Read before changing how validation or ingest works.
+- **BUILD.md**: every function to write, what it replaces in gopheR, and the order to build and test them.
 - **ROADMAP.md**: open work for gopherDen and GopherScout.
 
 ## Working rules
 
+- **Never commit, push or tag.** The user does all git writes. When changes are ready, say so and stop. A general "go ahead" is not permission to commit or push.
+- **No Claude attribution.** Never add a Co-Authored-By line or any other Claude authorship to commits, PRs or files.
 - ROADMAP.md lists only open work. When an item is finished, or turns out to already exist, delete it entirely: no strikethrough, no "done" notes. Git history is the record of what was done.
 - When a design question gets decided, record it in DESIGN.md (**Decided**, with the date) rather than leaving it only in a conversation.
 - Default to putting rules in the den, not in R.
+- **The user writes the function bodies.** For each function, Claude writes the signature, roxygen header and tests, then reviews the user's body. Don't write function bodies unless asked. `schema.sql` is the exception (Claude drafts it). Details in BUILD.md.
+- BUILD.md, like ROADMAP.md, lists only open work: delete a row once its function is written and tested.
 - Den skills live in `inst/.claude/commands/` and are copied into dens; they aren't skills for developing this package.
 
 ## Coding conventions (carried from gopheR)
@@ -50,4 +57,4 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 - Native pipe `|>`; explicit namespacing (`dplyr::`, `DBI::`, ...); `.data$column` inside dplyr verbs.
 - Prefer joins or `purrr::map_*()` over loops.
 - Pass an explicit den/connection handle; avoid hidden global state.
-- SQL lives in `inst/sql/`; test fixtures (known-good and known-bad changesets with expected reports) in `tests/testthat/fixtures/`.
+- SQL lives in `inst/sql/`; test fixtures (known-good and known-bad stashes with expected reports) in `tests/testthat/fixtures/`.

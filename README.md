@@ -8,7 +8,7 @@ gopherDen is an R package for building *dens*: SQLite databases that track bioin
 
 | Layer | Tool | Role |
 |---|---|---|
-| 1 | **gopherDen** (this package) | Create dens, validate and ingest changesets |
+| 1 | **gopherDen** (this package) | Create dens, validate and ingest stashes |
 | 2 | **Den** | Project git repo holding the `.den` database |
 | 3 | **[GopherScout](https://github.com/jeffkimbrel/gopherscout)** | Desktop app for browsing dens (no R required) |
 
