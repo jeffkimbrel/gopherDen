@@ -71,7 +71,8 @@ Carried over unchanged; ingest functions are ported from gopheR (DESIGN.md phase
 | `object_id` | Unique string id (e.g. `ARW_S01`, `mARW1_001`) |
 | `object_type` | Must exist in `object_type` |
 | `object_subtype` | `(object_type, object_subtype)` must exist in `object_subtype` |
-| `label`, `description` | Human display text |
+| `label` | Short display name (e.g. `MSM4 (Porphyrobacter)`) |
+| `description` | Optional free text of any length: what the object is, plus notes and caveats ("superseded by POND_RS1b, which had more reads"). Edited in place. Don't repeat the label here or store values that belong in results |
 | `created_at` | Set automatically (UTC timestamp) |
 | `created_by` | FK to `people` |
 

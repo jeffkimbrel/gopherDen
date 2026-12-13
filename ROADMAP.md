@@ -164,6 +164,19 @@ GopherScout's README and gopherDen's README should share the ecosystem framing (
 
 ---
 
+### Editable object descriptions
+
+Object `description` is the place for free-text notes (DESIGN.md 3.5), but GopherScout barely shows it:
+
+- **Always show it.** The detail panel shows Description only when it's non-empty (`renderObjectDetails`, `main.js` ~1421), so most objects have no visible field. Show it like Label, with "—" when empty.
+- **Make it editable.** `update_object_field` (`src-tauri/src/db.rs`) only allows `label` and `created_by`. Allow `description`, with a multi-line editor.
+- **Search it.** The Objects search (`filterObjects`) doesn't look at descriptions, so a note like "superseded" can't be found. Include it in the general search and as a `description:` field.
+- **Mark objects that have notes** in the Objects table (an icon or a truncated column), so caveats are noticed without opening every object.
+
+Depends on escaping database values in HTML (Known issues): free text with quotes or `<` breaks the current markup.
+
+---
+
 ### Amplicon browsing
 
 `amplicon` objects appear in the Objects tab and graph as first-class objects. What's missing is visibility into the amplicon-specific tables (`asv`, `amplicon_asv`, `asv_taxonomy`):

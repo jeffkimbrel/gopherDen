@@ -22,7 +22,10 @@ The exception is `schema.sql`. It's mechanical, so Claude drafts it and we go th
 | Function | Replaces in gopheR | What it does |
 |---|---|---|
 | *(file)* `inst/sql/schema.sql` | `inst/extdata/starter_db.den` (binary) | All tables as text: the demo den's schema minus `asv_batch`, plus `insertion_event`, `insertion_event_file` and the `event_id` columns |
-| `create_den(path)` ✱ | part of `initialize_den` | Makes an empty `.den` from schema.sql and sets `PRAGMA user_version` |
+| *(files)* `inst/sql/starters/*.sql` | the vocabulary inside `starter_db.den` | Named starting vocabularies (spec-table `INSERT`s only); first one: `microbial` |
+| `run_sql_file(con, file)` *(internal)* ✱ | — | Runs every statement in a `.sql` file (RSQLite's `dbExecute()` runs only the first statement of a string), keeping `CREATE TRIGGER … END;` blocks whole |
+| `create_den(path, starter = NULL)` *(internal)* ✱ | part of `initialize_den` | Makes a `.den` from schema.sql (which sets `PRAGMA user_version`), then runs the named starter, if any, in one transaction |
+| `den_starters()` ✱ | — | Lists the starters shipped with the package |
 | `den_connect(den)` | `gopher_con` | Opens a connection with foreign keys turned on |
 | `with_den(den, code)` | `with_gopher_con` | Connects, runs the code, always disconnects |
 | `den_query(sql, den)` | `gopher_query` | One-off query |
@@ -30,7 +33,7 @@ The exception is `schema.sql`. It's mechanical, so Claude drafts it and we go th
 | `den_path(den)` | `gopher_db_path` | Works out which `.den` is meant: argument, then option, then `den.yaml` |
 | `use_den(path)` | `use_den` + `use_db` (merged) | Sets the active den for the session |
 
-**Test:** create a den in a temp folder, check its tables and `user_version`, and confirm foreign keys are on.
+**Test:** create a den in a temp folder, check its tables and `user_version`, and confirm foreign keys are on. Every shipped starter loads into a new den with no foreign-key violations; with no starter, the spec tables are empty.
 
 ## 2. Read a stash
 
@@ -85,7 +88,7 @@ The exception is `schema.sql`. It's mechanical, so Claude drafts it and we go th
 
 | Function | Replaces | What it does |
 |---|---|---|
-| `initialize_den(path, demo = FALSE, spec_from = NULL)` | `initialize_den` + `copy_den_spec` | Folder, `den.yaml`, git, `.Rproj`, `archive/`, skills, and optionally the demo data as event 0 |
+| `initialize_den(path, starter = "microbial", demo = FALSE, spec_from = NULL)` | `initialize_den` + `copy_den_spec` | Folder, `den.yaml`, git, `.Rproj`, `archive/`, skills; vocabulary from a starter or copied from another den (`spec_from`); optionally the demo data as event 0 (needs a vocabulary that covers it) |
 | `install_den_skills(den)` | `update_den_skills` | Copies **all** skills, not just one |
 | `archive_change(den, script)` | `archive_change` | Records direct SQL edits, including spec changes |
 | `remove_demo_data(den)` ✱ | — | Deletes the event 0 rows, after a safety check |
@@ -106,7 +109,7 @@ Dropped on purpose, because stashes replace them:
 
 ## 9. Amplicon port (close to unchanged)
 
-`read_amplicon`, `read_taxonomy`, `read_clustering`, `trim_clustering`, `restore_clustering`, plus the internal `.read_fasta` and `.parse_uc`. These only depend on steps 1 and 6.
+`read_amplicon`, `read_taxonomy`, `read_clustering`, `trim_clustering`, `restore_clustering`, plus the internal `read_fasta` and `parse_uc` (dropping gopheR's leading dots). These only depend on steps 1 and 6.
 
 ## Later
 

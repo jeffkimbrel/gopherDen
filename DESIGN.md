@@ -87,6 +87,8 @@ Three artifacts:
 - Numbered migration files (`migrations/0004_import_table.sql`), applied in order by any implementation.
 - GopherScout checks `user_version` and refuses, or opens read-only, when it doesn't recognize a version.
 
+**Decided (2026-12-11): the starting vocabulary is kept apart from the schema, as named starters.** `schema.sql` holds structure only and creates the spec tables empty. A **starter** is a separate file, `inst/sql/starters/<name>.sql`, holding only `INSERT`s into the spec tables, run once right after `schema.sql` when a den is created. A starter shows what's possible and gives a project a useful vocabulary to begin with; each den then edits its own vocabulary as the project needs. There can be several starters for different kinds of project; the first, `microbial`, is gopheR's starter vocabulary minus `asv_batch` and with the reversed `edge_spec` rows corrected. A den can also start with no vocabulary, or with a copy of another den's (`spec_from`). Starters aren't versioned with the schema: a den keeps whatever vocabulary it started with, and later changes to a starter file don't touch existing dens.
+
 ### 3.2 Stash format (JSON)
 
 **Decided (2026-12-03).** The full specification is [`inst/stash/FORMAT.md`](inst/stash/FORMAT.md), with a complete example in `inst/stash/example.stash.json`; this section is the shape and the reasoning. Where they differ, FORMAT.md wins.
@@ -212,6 +214,10 @@ Every validator returns the same structure, with all problems collected in one p
   - `remove_demo_data(den)` deletes every row from the demo event in foreign-key order (results, files, edges, then objects, workflows, people). It refuses, listing the rows involved, if real data has since been attached to demo records (e.g. a real sample linked to the demo study).
   - The spec entries the demo uses stay after removal: they're a reasonable starting vocabulary, and pruning the spec is a separate decision.
   - The same dataset serves as gopherDen's test data and as a ready-made den for GopherScout screenshots and docs.
+
+### 3.5 Notes on objects
+
+**Decided (2026-12-13): free-text notes go in `object.description`; there is no notes table and no `note` result key.** `label` is the short display name; `description` is optional free text of any length, the counterpart of `workflow.description`: what the object is, plus observations and caveats ("superseded by POND_RS1b, which had more reads"; "low read quality"). It is edited in place (in GopherScout, or by direct SQL), so a den keeps only the current text; the den's git history is the record of earlier versions. A separate append-only notes table, with author and time per note, was considered and judged more than needed. gopheR dens stored a few notes as `object_result` rows with key `note`, attached to unrelated workflows; the migration (phase 6) moves them into `description`.
 
 ## 4. Where validation lives: three layers
 

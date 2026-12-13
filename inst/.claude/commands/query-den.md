@@ -49,6 +49,8 @@ sqlite3 "$DB" "SELECT object_type, object_subtype, COUNT(*) AS n FROM object GRO
 
 Use the spec descriptions — not your assumptions — to interpret what the user is asking. If a result key called `completeness` has unit `%` per the spec, that's what it means. If `kegg_annotation` has description `"KEGG/KOfam annotation results (TSV, one row per gene)"`, that's how you know to look there for KO information.
 
+Object descriptions hold free-text notes and caveats, such as "superseded by POND_RS1b, which had more reads" or "low read quality". When a question is about specific objects (which readsets to use, which samples to compare), read their `description` and mention any caveat that bears on the answer. To find flagged objects, search descriptions: `WHERE description LIKE '%supersed%'`.
+
 ---
 
 ## Core schema

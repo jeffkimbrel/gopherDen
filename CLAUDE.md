@@ -57,4 +57,5 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 - Native pipe `|>`; explicit namespacing (`dplyr::`, `DBI::`, ...); `.data$column` inside dplyr verbs.
 - Prefer joins or `purrr::map_*()` over loops.
 - Pass an explicit den/connection handle; avoid hidden global state.
+- Internal functions get no name prefix (no leading dot); they're marked `@noRd` in roxygen instead of `@export`. Amplicon helpers ported from gopheR drop their dots (`.read_fasta` → `read_fasta`).
 - SQL lives in `inst/sql/`; test fixtures (known-good and known-bad stashes with expected reports) in `tests/testthat/fixtures/`.
