@@ -23,7 +23,8 @@ among the templates shipped with the package.
 }
 \seealso{
 Other den setup functions:
-\code{\link[=create_den]{create_den()}}
+\code{\link[=create_den]{create_den()}},
+\code{\link[=den_templates]{den_templates()}}
 }
 \concept{den setup functions}
 \keyword{internal}

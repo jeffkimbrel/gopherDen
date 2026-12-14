@@ -53,7 +53,7 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 - Default to putting rules in the den, not in R.
 - **The user must understand every function.** By default Claude writes the signature, roxygen header and tests, and the user writes the body. When the user asks Claude to write a body, deliver **one `.R` file at a time** (the main function with its own helpers), so the user can go through it line by line before the next file. Comment the reasoning inline. Don't write function bodies unless asked. The SQL in `inst/sql/` (schema, rules, templates, migrations) is the exception: Claude drafts it. Details in BUILD.md.
 - BUILD.md, like ROADMAP.md, lists only open work: delete a row once its function is written and tested.
-- Den skills live in `inst/.claude/commands/` and are copied into dens; they aren't skills for developing this package.
+- Den skills live in `inst/skills/` (a visible folder, so `R CMD check` doesn't flag it). `initialize_den()` and `install_den_skills()` copy them into a den's `.claude/commands/`, so each den has the skills of the gopherDen version that installed them. They aren't skills for developing this package and aren't linked into this repo's `.claude/`. To try them while developing, launch `claude` in a development den (outside the repo) whose `.claude/commands/` holds symlinks to `inst/skills/*.md`, so edits here take effect there at once.
 
 ## Coding conventions (carried from gopheR)
 

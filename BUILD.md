@@ -21,14 +21,12 @@ The exception is the SQL in `inst/sql/` (schema, rules, templates, migrations): 
 
 | Function | Replaces in gopheR | What it does |
 |---|---|---|
-| `den_templates()` ✱ | — | Lists the vocabulary templates shipped with the package |
-| `find_den_root(path = ".")` | `find_den_root` | Walks up from `path` to the folder holding `den.yaml`: the den |
 | `den_path(den = ".")` | `gopher_db_path` | The den's database: `den.sqlite` in the folder `find_den_root()` finds. Errors if it's missing |
-| `den_connect(den = ".")` | `gopher_con` | Opens a connection to the den's database with foreign keys turned on. `create_den()` can then use it too |
+| `den_connect(den = ".")` | `gopher_con` | Opens a connection to the den's database with foreign keys turned on. Its internal helper opens any SQLite file that way, and `create_den()` uses the helper too, since it runs before the den folder exists |
 | `with_den(code, den = ".")` | `with_gopher_con` | Connects, runs the code, always disconnects |
 | `den_query(sql, den = ".")` | `gopher_query` | One-off query |
 
-**Test:** a den folder in a temp folder (`den.yaml` plus a `den.sqlite` from `create_den()`) is found from the folder itself and from a subfolder; a `den.sqlite` under `archive/` is ignored; connections have foreign keys on and are always closed.
+**Test:** with `local_den()` (a temp den folder): `den_path()` gives the top-level `den.sqlite` from any folder inside the den, ignores database backups under `archive/`, and errors if `den.sqlite` is missing; connections have foreign keys on and are always closed, even when the code errors.
 
 ## 2. Read a stash
 
@@ -85,7 +83,7 @@ The exception is the SQL in `inst/sql/` (schema, rules, templates, migrations): 
 |---|---|---|
 | `initialize_den(path, template = "microbial", demo = FALSE)` | `initialize_den` + `copy_den_spec` | Folder, `den.sqlite` (through `create_den()`), `den.yaml`, git, `.Rproj`, `archive/`, skills; the vocabulary from `template`: a shipped template's name, a template `.sql` file, or an existing den (its vocabulary is copied, through `export_template()`); optionally the demo data as event 0 (needs a vocabulary that covers it) |
 | `export_template(den, path)` ✱ | `copy_den_spec` | Writes a den's vocabulary (its spec tables) as a template `.sql` file, in the same format as `microbial.sql`: a starting point for new dens, diffable in git, shareable with other labs |
-| `install_den_skills(den)` | `update_den_skills` | Copies **all** skills, not just one |
+| `install_den_skills(den)` | `update_den_skills` | Copies **every** skill in `inst/skills/` into the den's `.claude/commands/`, replacing older copies. Run after upgrading gopherDen or migrating a den |
 | `archive_change(den, script)` | `archive_change` | Records direct SQL edits, including spec changes |
 | `remove_demo_data(den)` ✱ | — | Deletes the event 0 rows, after a safety check |
 | `den_version(den)` ✱ | — | Reports the schema version (`user_version`) |

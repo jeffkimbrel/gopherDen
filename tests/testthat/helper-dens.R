@@ -21,3 +21,12 @@ local_den_con <- function(path, env = parent.frame()) {
   withr::defer(DBI::dbDisconnect(con), envir = env)
   con
 }
+
+# Makes a den folder in a temporary folder: den.yaml plus a den.sqlite from
+# create_den(). Deleted when the calling test ends. Returns the folder's path.
+local_den <- function(template = NULL, env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  writeLines("name: Test den", file.path(dir, "den.yaml"))
+  create_den(file.path(dir, "den.sqlite"), template = template)
+  dir
+}

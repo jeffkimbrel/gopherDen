@@ -91,12 +91,14 @@ After ingestion, write a diffable SQL text dump to `archive/` so git tracks read
 
 ### Agent skills
 
-`/query-den`, `/fetch` and `/gather` are in `inst/.claude/commands/` (they only query the den with SQL, so they carried over from gopheR unchanged apart from wording). `/fill-bundle` is still in gopheR's `inst/.claude/commands/`; the rebuild rewrites it for JSON stashes (DESIGN.md phase 7).
+`/query-den`, `/fetch` and `/gather` are in `inst/skills/` (they only query the den with SQL, so they carried over from gopheR unchanged apart from wording). `/fill-bundle` is still in gopheR's `inst/.claude/commands/`; the rebuild rewrites it for JSON stashes (DESIGN.md phase 7).
 
 - **Rename `/fill-bundle` to something gopher-y** that says the den is growing because data is being added. Candidates: `/burrow` (preferred: extending the den) or `/dig` (but "dig into the data" reads as extraction, the opposite job). Do the rename as part of the phase 7 rewrite.
 - **Merge `/fetch` and `/gather` into one skill.** Both pull data out of a den: `fetch` filters, traverses and aggregates results and graph data; `gather` follows `object_file` registrations and generates file-extraction scripts to run where the data lives. The merged skill keeps both modes and decides which applies (or asks). Name candidate: `/forage` (bringing data back to the den's user), pairing with `/burrow` for adding data.
 - Install **every** skill into a den, both at `initialize_den()` and in the skill-update function. gopheR's `update_den_skills()` copied only `fill-bundle.md`, so the newer skills never reached dens.
 - The README should list all the skills.
+- **Stamp installed skills with the gopherDen version** (e.g. a first-line comment), so it's clear which version a den's skills came from and whether `install_den_skills()` should be rerun.
+- **Development den.** Once `initialize_den()` exists, make a den outside the repo (e.g. the Dropbox refactor folder) whose `.claude/commands/` symlinks to this repo's `inst/skills/*.md`, for trying skill edits against a real den.
 
 ---
 

@@ -32,6 +32,7 @@ behind.
 }
 \seealso{
 Other den setup functions:
+\code{\link[=den_templates]{den_templates()}},
 \code{\link[=find_template]{find_template()}}
 }
 \concept{den setup functions}

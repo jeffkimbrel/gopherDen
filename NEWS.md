@@ -1,3 +1,13 @@
+# gopherDen 0.0.6
+
+* `den_templates()` lists the vocabulary templates that come with gopherDen.
+* `find_den_root()` finds the den folder containing a path, by walking up to
+  the folder holding `den.yaml`.
+* Den skills (`/query-den`, `/fetch`, `/gather`) moved to `inst/skills/`;
+  they're copied into a den's `.claude/commands/`.
+* `R CMD check` is clean: `.data` is imported from rlang, and the package has
+  a help page (`?gopherDen`).
+
 # gopherDen 0.0.5
 
 * `create_den()` (internal) builds a den from `schema.sql` and an optional
