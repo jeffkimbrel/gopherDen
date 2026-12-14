@@ -1,4 +1,4 @@
--- Starter vocabulary: microbial
+-- Vocabulary template: microbial
 --
 -- Spec rows for a microbial ecology den: sites and samples, shotgun and
 -- amplicon sequencing, assemblies, genomes and MAGs, sets, proteomes, and

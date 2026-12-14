@@ -13,7 +13,7 @@ The user writes each function body. For each function, Claude:
 2. leaves the body to the user;
 3. reviews it once it's written.
 
-The exception is `schema.sql`. It's mechanical, so Claude drafts it and we go through it together.
+The exception is the SQL in `inst/sql/` (schema, rules, templates, migrations): Claude drafts it, explains it, and we go through it together.
 
 ---
 
@@ -21,19 +21,14 @@ The exception is `schema.sql`. It's mechanical, so Claude drafts it and we go th
 
 | Function | Replaces in gopheR | What it does |
 |---|---|---|
-| *(file)* `inst/sql/schema.sql` | `inst/extdata/starter_db.den` (binary) | All tables as text: the demo den's schema minus `asv_batch`, plus `insertion_event`, `insertion_event_file` and the `event_id` columns |
-| *(files)* `inst/sql/starters/*.sql` | the vocabulary inside `starter_db.den` | Named starting vocabularies (spec-table `INSERT`s only); first one: `microbial` |
-| `run_sql_file(con, file)` *(internal)* ✱ | — | Runs every statement in a `.sql` file (RSQLite's `dbExecute()` runs only the first statement of a string), keeping `CREATE TRIGGER … END;` blocks whole |
-| `create_den(path, starter = NULL)` *(internal)* ✱ | part of `initialize_den` | Makes a `.den` from schema.sql (which sets `PRAGMA user_version`), then runs the named starter, if any, in one transaction |
-| `den_starters()` ✱ | — | Lists the starters shipped with the package |
-| `den_connect(den)` | `gopher_con` | Opens a connection with foreign keys turned on |
-| `with_den(den, code)` | `with_gopher_con` | Connects, runs the code, always disconnects |
-| `den_query(sql, den)` | `gopher_query` | One-off query |
-| `find_den_root(path)` | `find_den_root` | Walks up the folders to find `den.yaml` |
-| `den_path(den)` | `gopher_db_path` | Works out which `.den` is meant: argument, then option, then `den.yaml` |
-| `use_den(path)` | `use_den` + `use_db` (merged) | Sets the active den for the session |
+| `den_templates()` ✱ | — | Lists the vocabulary templates shipped with the package |
+| `find_den_root(path = ".")` | `find_den_root` | Walks up from `path` to the folder holding `den.yaml`: the den |
+| `den_path(den = ".")` | `gopher_db_path` | The den's database: `den.sqlite` in the folder `find_den_root()` finds. Errors if it's missing |
+| `den_connect(den = ".")` | `gopher_con` | Opens a connection to the den's database with foreign keys turned on. `create_den()` can then use it too |
+| `with_den(code, den = ".")` | `with_gopher_con` | Connects, runs the code, always disconnects |
+| `den_query(sql, den = ".")` | `gopher_query` | One-off query |
 
-**Test:** create a den in a temp folder, check its tables and `user_version`, and confirm foreign keys are on. Every shipped starter loads into a new den with no foreign-key violations; with no starter, the spec tables are empty.
+**Test:** a den folder in a temp folder (`den.yaml` plus a `den.sqlite` from `create_den()`) is found from the folder itself and from a subfolder; a `den.sqlite` under `archive/` is ignored; connections have foreign keys on and are always closed.
 
 ## 2. Read a stash
 
@@ -57,7 +52,7 @@ The exception is `schema.sql`. It's mechanical, so Claude drafts it and we go th
 
 | Function or file | Replaces | What it does |
 |---|---|---|
-| *(files)* `inst/sql/rules/*.sql` | the 8 `validate_*_with_con` functions | One trigger and one `gopher_check_*` view per rule, over `gopher_stage_*` tables |
+| *(file)* `inst/sql/rules.sql` | the 8 `validate_*_with_con` functions | Every rule, one commented section each: a trigger and a `gopher_check_*` view over `gopher_stage_*` tables. Written as `DROP … IF EXISTS` then `CREATE`, so re-running the file replaces old rules with the current ones |
 | `stage_stash(con, stash)` *(internal)* ✱ | — | Writes the stash tables into the staging tables |
 | `clear_stage(con)` *(internal)* ✱ | — | Empties the staging tables |
 | `run_checks(con)` *(internal)* ✱ | — | Unions every check view into one problems table |
@@ -76,7 +71,7 @@ The exception is `schema.sql`. It's mechanical, so Claude drafts it and we go th
 
 | Function | Replaces | What it does |
 |---|---|---|
-| `backup_den(den)` | `backup_db` | Timestamped copy in `archive/dens/` |
+| `backup_den(den)` | `backup_db` | Timestamped copy of `den.sqlite` in `archive/backups/` (`den_<timestamp>.sqlite`) |
 | `record_event(con, stash)` *(internal)* ✱ | — | Writes the `insertion_event` and `insertion_event_file` rows and returns the `event_id`. Runs after the stash's new people are inserted, since the event's `created_by` may be one of them |
 | `insert_from_stage(con, event_id)` *(internal)* | the 9 `insert_*_with_con` functions | `INSERT…SELECT` per table in a fixed order, filling in units from the spec |
 | `archive_stash(den, path)` *(internal)* ✱ | bundle archiving in `read_bundle` | Copies the stash to `archive/stashes/` |
@@ -88,7 +83,8 @@ The exception is `schema.sql`. It's mechanical, so Claude drafts it and we go th
 
 | Function | Replaces | What it does |
 |---|---|---|
-| `initialize_den(path, starter = "microbial", demo = FALSE, spec_from = NULL)` | `initialize_den` + `copy_den_spec` | Folder, `den.yaml`, git, `.Rproj`, `archive/`, skills; vocabulary from a starter or copied from another den (`spec_from`); optionally the demo data as event 0 (needs a vocabulary that covers it) |
+| `initialize_den(path, template = "microbial", demo = FALSE)` | `initialize_den` + `copy_den_spec` | Folder, `den.sqlite` (through `create_den()`), `den.yaml`, git, `.Rproj`, `archive/`, skills; the vocabulary from `template`: a shipped template's name, a template `.sql` file, or an existing den (its vocabulary is copied, through `export_template()`); optionally the demo data as event 0 (needs a vocabulary that covers it) |
+| `export_template(den, path)` ✱ | `copy_den_spec` | Writes a den's vocabulary (its spec tables) as a template `.sql` file, in the same format as `microbial.sql`: a starting point for new dens, diffable in git, shareable with other labs |
 | `install_den_skills(den)` | `update_den_skills` | Copies **all** skills, not just one |
 | `archive_change(den, script)` | `archive_change` | Records direct SQL edits, including spec changes |
 | `remove_demo_data(den)` ✱ | — | Deletes the event 0 rows, after a safety check |

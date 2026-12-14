@@ -160,7 +160,7 @@ Database-generated columns (`edge_id`, `result_id`, `created_at`, `event_id`, ..
 | `object_type` | yes | From `spec.object_type` |
 | `object_subtype` | no | One of the type's subtypes; leave out if none applies |
 | `label` | no | Short display name |
-| `description` | no | |
+| `description` | no | Free text: what the object is, plus any notes or caveats ("superseded by POND_RS1b, which had more reads"). Don't repeat the label |
 | `created_by` | no | Defaults to the envelope's `created_by` |
 
 ### `edge`
@@ -173,6 +173,7 @@ Read as **"child IS edge_type OF parent"**: `{ "child_id": "mPOND_001", "edge_ty
 | `edge_type` | yes | Allowed for the parent's and child's types by `spec.edge_spec` |
 | `parent_id` | yes | Existing object, or one in this stash |
 | `workflow_id` | no | Workflow that established the relationship |
+| `description` | no | Free text: notes about this relationship |
 
 ### `object_result`
 

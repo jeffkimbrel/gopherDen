@@ -1,0 +1,29 @@
+# gopherDen 0.0.5
+
+* `create_den()` (internal) builds a den from `schema.sql` and an optional
+  vocabulary template, all or nothing.
+* Starter vocabularies are now called vocabulary templates, in
+  `inst/sql/templates/`.
+* A den is the project folder, and its database is always `den.sqlite`.
+  Functions will take the den folder, defaulting to the working directory.
+
+# gopherDen 0.0.4
+
+* `run_sql_file()` (internal) runs every statement in a `.sql` file on an open
+  connection; dens are built from the package's SQL files with it.
+* Insertion events settled in the schema: event kinds `amplicon` and `manual`
+  added, people no longer tied to an event, and a `gopher_event_summary` view
+  that counts each event's rows.
+* Edges get a `description` for free-text notes, like objects.
+
+# gopherDen 0.0.3
+
+* `inst/sql/schema.sql`: the den's full structure as text, at schema version 1,
+  with insertion events and an `event_id` on every data table.
+* `inst/sql/starters/microbial.sql`: a starting vocabulary for microbial
+  ecology dens.
+
+# gopherDen 0.0.2
+
+* Design, data model, stash format and build plan for the rebuild of gopheR's
+  data input and validation.

@@ -14,6 +14,18 @@ The rebuild itself (schema, validation, ingest, Excel converters, migration from
 
 ---
 
+### Float noise in result values
+
+Real dens already hold results like `0.152000000000001` and `22.0555555555556` (unit conversions and averages computed upstream; 96 in the demo den). A stash stores values as given, so it neither causes nor fixes this. Options: agents round computed values to sensible precision before writing a stash, and validation warns on implausibly many decimal places.
+
+---
+
+### Required subtypes
+
+An object's subtype may be `NULL` for every type, even types that define subtypes (the composite foreign key is skipped when the subtype is `NULL`). Decide whether some types should require one, and if so, how the den records that (e.g. a column on `object_type`) so a trigger and check view can enforce it.
+
+---
+
 ### Wildcard object type for universal spec entries
 
 Some result keys (`note`) and file roles (`general`) apply to every object type. Currently each must be inserted per type in `object_result_spec` and `object_file_type_spec`, and repeated whenever a new object type is added.
@@ -71,7 +83,7 @@ GopherScout's built-in graph is intentionally capped at ~200 nodes for interacti
 
 ### Post-ingestion SQL dump
 
-After ingestion, write a diffable SQL text dump to `archive/dens/` so git tracks readable history instead of binary snapshots. Pairs with the stash log (DESIGN.md section 7).
+After ingestion, write a diffable SQL text dump to `archive/` so git tracks readable history instead of binary snapshots. Pairs with the stash log (DESIGN.md section 7).
 
 ---
 
@@ -157,6 +169,7 @@ GopherScout's README and gopherDen's README should share the ecosystem framing (
 ### gopherDen support
 
 - Open both gopheR dens (no `user_version`) and gopherDen dens during the transition; check `user_version` and refuse, or open read-only, on versions it doesn't recognize
+- Open a den by choosing its folder: the database is always `den.sqlite` next to `den.yaml` (gopheR dens keep their own file names until migrated)
 - Hide `gopher_stage_*` tables and `gopher_check_*` views from normal table lists
 - Integrity tab: read the den's `gopher_check_*` views instead of reimplementing checks in JavaScript
 - Render gopherDen validation reports (and possibly validate a stash dropped onto the window)

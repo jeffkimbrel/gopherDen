@@ -3,7 +3,7 @@
 #' Runs every statement in a `.sql` file, in order, on an open database
 #' connection. This is how SQL files shipped with the package get into a den:
 #' `create_den()` uses it to build the tables from `schema.sql` and then to add
-#' a starter vocabulary, and later steps will use it for rules and migrations.
+#' a vocabulary template, and later steps will use it for rules and migrations.
 #'
 #' It doesn't open or close the connection, and doesn't start a transaction:
 #' if a statement fails, the ones before it stay applied unless the caller
@@ -229,8 +229,10 @@ first_code_line <- function(statement) {
   code <- stringr::str_split_1(statement, "\n") |>
     purrr::discard(\(line) stringr::str_detect(line, "^\\s*(--|$)"))
 
+  # A safety net that never fires: split_sql_statements() drops chunks with no
+  # SQL in them. nocov tells the coverage report to skip it.
   if (length(code) == 0L) {
-    return("")
+    return("") # nocov
   }
 
   stringr::str_trunc(stringr::str_trim(code[[1]]), 100)

@@ -64,7 +64,7 @@ Unknown result keys and file roles trigger an interactive add-to-spec prompt (`R
 
 ## 3. Principle: the contract is data, not code
 
-**The `.den` is self-contained.** The database carries its own structure and rules: tables, spec tables, constraints, triggers and the validation checks themselves. Anyone can work with a den in any language and get the rules from the file, without relying on R (or any package) to know what's allowed. Everything below follows from that; where a choice comes up, the default is "put it in the den".
+**The database is self-contained.** A den's database, `den.sqlite`, carries its own structure and rules: tables, spec tables, constraints, triggers and the validation checks themselves. Anyone can work with a den in any language and get the rules from the file, without relying on R (or any package) to know what's allowed. Everything below follows from that; where a choice comes up, the default is "put it in the den".
 
 **Same rules, different vocabulary.** Every den has the same table structure (that's the locked part of the data model) and, at a given schema version, the same triggers and check views. What differs between dens is the contents of the spec tables: which object types, edge types, result keys and file roles exist. The rules are written generically ("an edge must match a row in `edge_spec`"), so the spec rows make them specific: the same trigger allows `genome binned_from assembly` in one den and something entirely different in a proteomics den. A den therefore describes itself completely:
 
@@ -74,7 +74,7 @@ Unknown result keys and file roles trigger an interactive add-to-spec prompt (`R
 
 This is also how GopherScout already shows two dens differently: it reads the spec tables rather than having anything built in. The package's `.sql` files are only the recipe that creates these objects in a den; once applied, the den needs neither the `.sql` files nor R to be understood, checked or constrained. They're needed again only to upgrade a den to a newer schema version.
 
-`den.yaml` sits outside the `.den` and holds preferences (GopherScout display settings, agent context), not rules, so it doesn't break the principle. If the `.den` alone should ever carry everything, those could move into a settings table.
+`den.yaml` sits outside the database and holds preferences (GopherScout display settings, agent context), not rules, so it doesn't break the principle. If the database alone should ever carry everything, those could move into a settings table.
 
 The core change is to define what a den accepts as **language-neutral artifacts**. Each implementation (R, Python, GopherScout, agents) then follows the same contract instead of re-implementing rules from R source.
 
@@ -82,12 +82,12 @@ Three artifacts:
 
 ### 3.1 `schema.sql` + migrations
 
-- The full DDL as text in the repo, the single source for new dens (the starter den is then built from it, not the other way round).
+- The full DDL as text in the repo, the single source for new dens.
 - `PRAGMA user_version` set to a schema version.
 - Numbered migration files (`migrations/0004_import_table.sql`), applied in order by any implementation.
 - GopherScout checks `user_version` and refuses, or opens read-only, when it doesn't recognize a version.
 
-**Decided (2026-12-11): the starting vocabulary is kept apart from the schema, as named starters.** `schema.sql` holds structure only and creates the spec tables empty. A **starter** is a separate file, `inst/sql/starters/<name>.sql`, holding only `INSERT`s into the spec tables, run once right after `schema.sql` when a den is created. A starter shows what's possible and gives a project a useful vocabulary to begin with; each den then edits its own vocabulary as the project needs. There can be several starters for different kinds of project; the first, `microbial`, is gopheR's starter vocabulary minus `asv_batch` and with the reversed `edge_spec` rows corrected. A den can also start with no vocabulary, or with a copy of another den's (`spec_from`). Starters aren't versioned with the schema: a den keeps whatever vocabulary it started with, and later changes to a starter file don't touch existing dens.
+**Decided (2026-12-11): the starting vocabulary is kept apart from the schema, as vocabulary templates.** `schema.sql` holds structure only and creates the spec tables empty. A **template** is a separate file, `inst/sql/templates/<name>.sql`, holding only `INSERT`s into the spec tables, run once right after `schema.sql` when a den is created. A template shows what's possible and gives a project a useful vocabulary to begin with; each den then edits its own vocabulary as the project needs. There can be several templates for different kinds of project; the first, `microbial`, is gopheR's starter-den vocabulary minus `asv_batch` and with the reversed `edge_spec` rows corrected. A den can also start with no vocabulary, from any template file, or with a copy of another den's vocabulary. **Decided (2026-12-14):** only the vocabulary differs between dens (the schema and rules are the same in every den at a schema version), so a den's customisation can be exported: `export_template(den, path)` writes its spec tables as a template file, to start new dens from, track in git, or share. `initialize_den()`'s `template` takes a shipped template's name, a template file or an existing den. Templates aren't versioned with the schema: a den keeps whatever vocabulary it started with, and later changes to a template file don't touch existing dens.
 
 ### 3.2 Stash format (JSON)
 
@@ -153,24 +153,13 @@ The parts:
 - **`existing`**: read-only context about records already in the den. **`people` is always filled**, so that an agent writing "jeff" can see that the den only has "jeffk" and ask, instead of creating a near-duplicate person. Existing workflows and objects are included only on request (they can be thousands of rows). Ingest never inserts from `existing`; it may check that those records are still there.
 - **Tables** (`people`, `workflow`, `object`, `edge`, `object_result`, `edge_result`, `object_file`, `workflow_file`, `external_id`): rows to insert, always new. Insertion order is fixed by gopherDen (people → the insertion event → workflows → objects → edges → results → files → external ids), not by the file.
 
-**How a stash is made:** an R function (e.g. `new_stash(den, existing = FALSE)`) writes a starter file with the envelope, `spec` and `existing$people` filled and every table empty. The agent (or a script) fills the tables and runs `validate_stash()`; the user reviews (optionally as an Excel workbook, converted back to JSON if edited); then `ingest_stash()`.
+**How a stash is made:** an R function (e.g. `new_stash(den, existing = FALSE)`) writes a starter stash with the envelope, `spec` and `existing$people` filled and every table empty. The agent (or a script) fills the tables and runs `validate_stash()`; the user reviews (optionally as an Excel workbook, converted back to JSON if edited); then `ingest_stash()`.
 
 **Other notes:**
 - A JSON Schema can be generated on demand from the den's spec tables, so agents and editors can check a stash's structure before validating it.
 - Excel remains a **view**: render a stash as a workbook for review, and read an edited workbook back into a stash. It's never the format the system is built around.
-- No prefilled rows: a starter file's tables are empty. (gopheR's `write_bundle()` prefilled ten suggested workflow ids, which nearly every archived bundle carried as unused rows.)
+- No prefilled rows: a starter stash's tables are empty. (gopheR's `write_bundle()` prefilled ten suggested workflow ids, which nearly every archived bundle carried as unused rows.)
 - Corrections to existing rows (update, retire, supersede a result) are deferred; if added later, they'd be a new `kind` of stash, still recorded as an insertion event.
-
-**Tested against real data (2026-12-03).** All 12 archived bundles from a gopheR den were converted to stashes, with the spec snapshot and people taken from the newest gopheR den (`gopher_demo_den`). Every bundle mapped onto the format without structural problems (largest: 3,449 results, 575 KB). What the test changed or surfaced:
-
-- **`created_by` is required in the envelope.** Results-only bundles have no `created_by` column anywhere, so it can't be inferred from rows; `new_stash()` fills it.
-- **The spec snapshot must identify the den properly.** Both test dens' files are named `gopher.den`, so a file name says nothing. Record the den's project name (from `den.yaml`) and schema version (`user_version`).
-- **Real dens are on different schema versions with nothing recording which.** The older den has no `external_db`/`external_id` tables (added in gopheR v0.9.0). Confirms the need for `user_version` and migrations that cope with missing optional tables.
-- **Real dens still have the `asv_batch` object type** (the demo den, with six subtypes), so the gopheR → gopherDen migration must remove it from existing dens, not just leave it out of `schema.sql`.
-- **Float noise is already in the dens:** 96 results like `0.152000000000001` and `22.0555555555556` (unit conversions and averages computed upstream). A stash stores values as given, so it neither causes nor fixes this. Candidates: the agent rounds computed values to sensible precision before writing a stash, and validation warns on implausibly many decimal places.
-- **No subtype is stored as `NULL`** and is currently allowed for every type, even types that define subtypes (the composite foreign key is skipped when the subtype is `NULL`). Whether some types should require a subtype is a validation-rule question for phase 2.
-
-The throwaway converter and its output live outside the repo (`Dropbox/working/gopheR/refactor/`), since the bundles contain real paths and usernames.
 
 ### 3.3 Validation report (JSON)
 
@@ -223,7 +212,7 @@ Every validator returns the same structure, with all problems collected in one p
 
 ### 3.5 Notes on objects
 
-**Decided (2026-12-13): free-text notes go in `object.description`; there is no notes table and no `note` result key.** (2026-12-14: edges get a `description` column for the same purpose.) `label` is the short display name; `description` is optional free text of any length, the counterpart of `workflow.description`: what the object is, plus observations and caveats ("superseded by POND_RS1b, which had more reads"; "low read quality"). It is edited in place (in GopherScout, or by direct SQL), so a den keeps only the current text; the den's git history is the record of earlier versions. A separate append-only notes table, with author and time per note, was considered and judged more than needed. gopheR dens stored a few notes as `object_result` rows with key `note`, attached to unrelated workflows; the migration (phase 6) moves them into `description`.
+**Decided (2026-12-13): free-text notes go in `object.description`; there is no notes table and no `note` result key.** (2026-12-14: edges get a `description` column for the same purpose.) `label` is the short display name; `description` is optional free text of any length, the counterpart of `workflow.description`: what the object is, plus observations and caveats ("superseded by POND_RS1b, which had more reads"; "low read quality"). It is edited in place (in GopherScout, or by direct SQL), so a den keeps only the current text; the den's git history is the record of earlier versions. gopheR dens stored a few notes as `object_result` rows with key `note`, attached to unrelated workflows; the migration (phase 6) moves them into `description`.
 
 ## 4. Where validation lives: three layers
 
@@ -296,13 +285,13 @@ So **each spec rule is written twice in SQL**: once as a trigger (Layer 1, the g
 - **Triggers** are stored in the den by definition.
 - **Validation queries are stored as views** (e.g. `gopher_check_edge_spec`) over **staging tables that also live in the den** (`gopher_stage_object`, `gopher_stage_edge`, ...). The staging tables are ordinary tables, empty except during an ingest. They can't be `TEMP` tables: a view stored in the den that refers to a temp table is saved, but fails with `no such table: main.<name>` on every later connection (tested).
 - Ingest from any language is then: `BEGIN` → insert the stash into the staging tables → `SELECT` from the check views → `ROLLBACK` if there are errors, otherwise copy staging rows into the real tables and clear the staging tables → `COMMIT`. Rolling back also empties the staging tables (tested).
-- The package keeps the `.sql` source files (`schema.sql`, migrations) that create these objects; the den holds the live copies.
+- The package keeps the `.sql` source files (`schema.sql`, `rules.sql`, migrations) that create these objects; the den holds the live copies. **Decided (2026-12-14):** all rules are in one `rules.sql`, a commented section per rule with its trigger and check view side by side. Each object is written as `DROP … IF EXISTS` then `CREATE` (SQLite has no `CREATE OR REPLACE`), so re-running the file installs the current rules; a migration that changes a rule re-runs it and bumps `user_version`.
 - The same idea covers checks on **existing** data: views such as `gopher_check_existing_edges` over the real tables. Anyone can `SELECT` from them, and GopherScout's Integrity tab could read them instead of reimplementing the checks in JavaScript.
 - GopherScout and other browsers should hide `gopher_stage_*` tables and `gopher_check_*` views from normal table lists. In normal use the validation queries catch everything first and the triggers rarely fire; the triggers exist for writes that skip validation (direct SQL fixes, agents, a future GopherScout write mode).
 
 Costs to manage:
 - The trigger and query for a rule can drift apart. Shared test fixtures (known-bad rows run through both, expecting the same verdict) keep them in sync; later, both could be generated from one rule definition.
-- Triggers live inside each `.den`, so changing a rule needs a migration that drops and recreates the trigger.
+- Triggers live inside each den's database, so changing a rule needs a migration that drops and recreates the trigger.
 - Triggers fire before foreign-key checks. Write them to check types only when both objects exist and leave missing objects to the foreign key, otherwise a missing object is reported as the wrong problem (seen in testing).
 
 ### Layer 3 — environment checks (optional, local)
@@ -322,7 +311,7 @@ Two different things to keep apart:
 | Spec and reference checks | SQL validation queries (Layer 2) |
 | Path and checksum checks, where reachable | Outer code (Layer 3) |
 | Combine into one report; stop on errors | Outer code |
-| Back up the `.den` | Outer code |
+| Back up the database | Outer code |
 | Insert in one transaction: `INSERT INTO object SELECT ... FROM stage_object`, etc. | SQL; triggers fire here as the guard |
 | Record the import, print the summary | Outer code + SQL |
 
@@ -356,12 +345,12 @@ Considerations:
 
 ### R API
 
-Explicit den handle, no hidden global state (a default-den convenience can still exist for interactive use):
+**Decided (2026-12-15): a den is the folder, and its database is always `den.sqlite`.** "Den" means only the project folder (git repo and RStudio project) holding `den.sqlite`, `den.yaml` and `archive/`. Functions that work on an existing den take `den`, the path to the den folder, defaulting to the working directory (`"."`): in the RStudio project, or with an agent launched from the den folder, it can be left out. From any folder inside a den, the package walks up to the folder holding `den.yaml` and opens the `den.sqlite` beside it, so backups in `archive/backups/` are never taken for the current database. `den.yaml` describes how the den looks (name, colours, agent context) and doesn't name the database. There is no `use_den()` and no session option: the working directory is the default den, and code passes `den` explicitly. The `.sqlite` extension means any SQLite tool recognises the file.
 
 ```r
-den <- den_open("~/projects/my_project")
+den <- "~/projects/my_project"    # the den folder; "." when working inside it
 
-new_stash(den, "pond_mags.stash.json", existing = FALSE)     # starter file: envelope, spec, existing people
+new_stash(den, "pond_mags.stash.json", existing = FALSE)     # starter stash: envelope, spec, existing people
 report <- validate_stash(den, "pond_mags.stash.json")        # returns the report; prints nicely
 ingest_stash(den, "pond_mags.stash.json")                    # validates, backs up, writes in one transaction, records the event
 
@@ -435,10 +424,10 @@ Converting gopheR in place would mean a long period with two ingest paths and fu
 
 **Phases for `gopherDen`** (BUILD.md breaks these into functions, in build order):
 
-1. **Contract.** `schema.sql` written from the current starter den (minus amplicon leftovers like `asv_batch`, plus `insertion_event`, `insertion_event_file` and the `event_id` columns), with `user_version` set and a migration runner. Stash and report formats specified, with a first set of example fixtures.
+1. **Contract.** `create_den()` building dens from `schema.sql` and a vocabulary template, and a migration runner. Report format specified, with a first set of example fixtures.
 2. **One rule end to end.** The edge-spec rule as trigger + check view + fixtures, run from R. Then result keys, file roles, edge-result keys.
 3. **Ingest.** Staging tables and check views in the den; `new_stash()` / `validate_stash()` / `ingest_stash()`; the report object; insertion events; backups. No interactive prompts; stashes never change the spec.
-4. **Den setup.** `initialize_den()` and template dens built from `schema.sql`. Optional demo dataset ingested as event 0, and `remove_demo_data()` (3.4).
+4. **Den setup.** `initialize_den()`, building dens from `schema.sql` and a vocabulary template. Optional demo dataset ingested as event 0, and `remove_demo_data()` (3.4).
 5. **Excel converters only.** JSON → review workbook and workbook → JSON. No other Excel code.
 6. **Migration from gopheR dens.** Upgrade a 0.9 den to `gopherDen`'s schema: add `user_version`, triggers, views and staging tables. It must first run the check views against existing data and report violations, since triggers can't be added to a den that already breaks the rules.
 7. **Agents.** Rewrite `/fill-bundle` to write JSON stashes and use the validation report. `/gather`, `/fetch` and `/query-den` mostly read the den and change little.
@@ -455,23 +444,7 @@ Converting gopheR in place would mean a long period with two ingest paths and fu
 
 ---
 
-## 10. How this relates to ROADMAP.md
-
-These items were on the gopheR roadmap and are now covered by this design, so they no longer appear in ROADMAP.md:
-
-| Former roadmap item | Where it lives now |
-|---|---|
-| JSON as the primary bundle format | Stash format (3.2); Excel converters only (phase 5) |
-| No spec changes during ingest | Stashes only insert data; spec changes are edits to the den (3.2) |
-| Import provenance | Insertion events (3.4) |
-| Unit enforcement | Layer 1/2 candidate rule (section 4, decision 2) |
-| Starter den `asv_batch` leftovers | Dropped when `schema.sql` is written (phase 1) |
-
-Items with open questions beyond this design (agent-run ingest, wildcard object type, Python, GopherScout write mode, showing events in GopherScout) stay in ROADMAP.md and point back here.
-
----
-
-## 11. Decisions to make
+## 10. Decisions to make
 
 1. ~~Stash format~~ Decided (3.2). Still open: the validation report format (3.3).
 2. ~~Triggers or not?~~ Decided: yes. Every spec rule as both a trigger and a validation query. Still open: exactly which rules (edge type, result key, file role, edge-result key are clear; unit and value type to decide).

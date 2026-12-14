@@ -20,7 +20,7 @@ statement failed.
 Runs every statement in a \code{.sql} file, in order, on an open database
 connection. This is how SQL files shipped with the package get into a den:
 \code{create_den()} uses it to build the tables from \code{schema.sql} and then to add
-a starter vocabulary, and later steps will use it for rules and migrations.
+a vocabulary template, and later steps will use it for rules and migrations.
 }
 \details{
 It doesn't open or close the connection, and doesn't start a transaction:

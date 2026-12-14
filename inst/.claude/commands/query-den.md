@@ -17,20 +17,19 @@ You translate natural language questions about a gopher den into SQL queries, co
 
 ## Setup: Read the den
 
-Before writing any SQL, locate `den.yaml` in the current directory (or walk up the tree) and read it:
+Before writing any SQL, locate `den.yaml` in the current directory (or walk up the tree) and read it. The den's database is always `den.sqlite` in the same folder (ignore any `.sqlite` files under `archive/`: those are backups):
 
 ```bash
 cat den.yaml
 ```
 
 Extract:
-1. `database:` — path to the `.den` SQLite file
-2. `agent_context:` — project naming conventions, object types used, and domain context. Use this to ground your SQL (e.g. if the den uses `genome:MAG` vs `genome:isolate`, the context will say so).
+1. `agent_context:` — project naming conventions, object types used, and domain context. Use this to ground your SQL (e.g. if the den uses `genome:MAG` vs `genome:isolate`, the context will say so).
 
 Then load the spec tables so you understand what vocabulary this den uses:
 
 ```bash
-DB=<database_path>
+DB=den.sqlite   # always den.sqlite, next to den.yaml
 
 sqlite3 "$DB" "SELECT object_type, description FROM object_type;"
 sqlite3 "$DB" "SELECT object_type, object_subtype, description FROM object_subtype;"
@@ -57,21 +56,24 @@ Object descriptions hold free-text notes and caveats, such as "superseded by PON
 
 All dens share this table structure. Column names are exact:
 
-| Table | Key columns |
+| Table | Columns |
 |---|---|
-| `object` | `object_id`, `object_type`, `object_subtype`, `label`, `description`, `created_by`, `created_at` |
-| `edge` | `edge_id`, `parent_id`, `child_id`, `edge_type`, `workflow_id`, `created_at` |
-| `workflow` | `workflow_id`, `description`, `created_by`, `workflow_date`, `created_at` |
-| `person` | `person_id`, `full_name`, `email`, `successor_person_id` |
-| `object_result` | `result_id`, `object_id`, `workflow_id`, `key`, `value`, `unit` |
-| `object_file` | `file_id`, `object_id`, `file_role`, `file_path`, `file_format`, `workflow_id`, `checksum` |
-| `workflow_file` | `file_id`, `workflow_id`, `file_role`, `file_path`, `file_format`, `checksum` |
-| `edge_result` | `result_id`, `edge_id`, `key`, `value`, `unit` |
-| `external_id` | `external_id_id`, `object_id`, `db_name`, `accession_id` |
-| `set` | `set_id`, `label`, `created_by`, `created_at` |
-| `set_member` | `set_id`, `object_id` |
+| `object` | `object_id`, `object_type`, `object_subtype`, `label`, `description`, `created_at`, `created_by`, `event_id` |
+| `edge` | `edge_id`, `parent_id`, `child_id`, `edge_type`, `workflow_id`, `description`, `event_id` |
+| `workflow` | `workflow_id`, `description`, `created_at`, `created_by`, `workflow_date`, `event_id` |
+| `people` | `person_id`, `full_name`, `email`, `is_active`, `created_at`, `successor_person_id` |
+| `object_result` | `result_id`, `object_id`, `workflow_id`, `key`, `value`, `unit`, `event_id` |
+| `edge_result` | `edge_result_id`, `edge_id`, `workflow_id`, `key`, `value`, `unit`, `event_id` |
+| `object_file` | `object_file_id`, `object_id`, `file_role`, `file_path`, `file_format`, `workflow_id`, `checksum`, `event_id` |
+| `workflow_file` | `workflow_file_id`, `workflow_id`, `file_role`, `file_path`, `file_format`, `checksum`, `event_id` |
+| `external_id` | `object_id`, `db_name`, `accession_id`, `event_id` |
+| `external_db` | `db_name`, `label`, `url_pattern` |
+| `insertion_event` | `event_id`, `kind`, `inserted_at`, `created_by`, `source`, `notes`, `stash_format`, `built_at`, `spec_taken_at` |
+| `insertion_event_file` | `event_file_id`, `event_id`, `role`, `path` |
 
-`result_id`, `file_id`, `edge_id`, `external_id_id` are autoincrement integers. `object_id`, `workflow_id`, `person_id`, `set_id` are TEXT primary keys assigned by the user/agent at ingest.
+`result_id`, `edge_id`, `edge_result_id`, `object_file_id`, `workflow_file_id` and `event_id` are autoincrement integers. `object_id`, `workflow_id` and `person_id` are text ids assigned when the data is added. Sets are objects of type `set`, linked to their members with `member_of` edges.
+
+`event_id` says which insertion event (ingest) added a row; `gopher_event_summary` counts each event's rows per table.
 
 `object_result.value` is TEXT in the database — cast to REAL or INTEGER in SQL when comparing numerically:
 ```sql

@@ -61,18 +61,18 @@ Before anything else, locate `den.yaml` in the current directory (or walk up the
 cat den.yaml
 ```
 
-Extract the `database:` field — path to the `.den` SQLite file.
+The den's database is always `den.sqlite` in the same folder as `den.yaml` (ignore any `.sqlite` files under `archive/`: those are backups).
 
 Then query the database schema to discover what's available in THIS specific den:
 
 ```bash
-sqlite3 <database_path> "SELECT object_type, description FROM object_type;"
-sqlite3 <database_path> "SELECT object_type, object_subtype, description FROM object_subtype;"
-sqlite3 <database_path> "SELECT edge_type, parent_type, child_type, description FROM edge_spec;"
-sqlite3 <database_path> "SELECT object_type, key, value_type, unit, description FROM object_result_spec;"
-sqlite3 <database_path> "SELECT key, value_type, unit, description FROM edge_result_spec;"
-sqlite3 <database_path> "SELECT object_type, file_role, description FROM object_file_type_spec;"
-sqlite3 <database_path> "SELECT file_role, description FROM workflow_file_type_spec;"
+sqlite3 den.sqlite "SELECT object_type, description FROM object_type;"
+sqlite3 den.sqlite "SELECT object_type, object_subtype, description FROM object_subtype;"
+sqlite3 den.sqlite "SELECT edge_type, parent_type, child_type, description FROM edge_spec;"
+sqlite3 den.sqlite "SELECT object_type, key, value_type, unit, description FROM object_result_spec;"
+sqlite3 den.sqlite "SELECT key, value_type, unit, description FROM edge_result_spec;"
+sqlite3 den.sqlite "SELECT object_type, file_role, description FROM object_file_type_spec;"
+sqlite3 den.sqlite "SELECT file_role, description FROM workflow_file_type_spec;"
 ```
 
 **CRITICAL:** Den schemas are flexible. The table structure is fixed, but the VALUES in spec tables are project-specific. Never assume:

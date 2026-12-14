@@ -7,7 +7,7 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 | Layer | What | Where |
 |---|---|---|
 | gopherDen | This package: create dens, validate and ingest stashes | `~/repos/gopherDen` |
-| Den | A project git repo holding a `.den` SQLite file, `den.yaml` and `archive/` | One per project |
+| Den | A project folder (a git repo and RStudio project) holding the database `den.sqlite`, `den.yaml` and `archive/` | One per project |
 | GopherScout | Tauri desktop app (Rust + vanilla JS) that browses dens; shares this repo's ROADMAP.md | `~/repos/gopherscout` |
 | gopheR | The predecessor, **frozen at v0.9**. Reference only: old code, tests (a source of fixture cases), the starter den, `/fill-bundle`, AMPLICON_PLANNING.md. Don't reuse its code wholesale | `~/repos/gopheR` |
 
@@ -23,7 +23,8 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 
 ## The rebuild in brief (details and decisions in DESIGN.md)
 
-- **The `.den` is self-contained.** Structure, vocabulary and rules all live in the database, so any language or tool can read and check a den without R.
+- **A den is the folder; its database is always `den.sqlite`** at the top of it. Functions take `den`, the den folder (default `"."`), and walk up to the folder holding `den.yaml`, so database backups in `archive/` are never mistaken for the current one.
+- **The database is self-contained.** Structure, vocabulary and rules all live in `den.sqlite`, so any language or tool can read and check a den without R.
 - **Each spec rule exists twice in SQL, both inside the den:** a trigger (the guard that's always on) and a `gopher_check_*` view over `gopher_stage_*` staging tables (the full report people see). Keep each pair in agreement, with test fixtures covering both. Staging tables are ordinary tables, empty except during an ingest (views stored in the den can't use TEMP tables).
 - **Stashes are JSON.** Excel exists only as converters (JSON → review workbook, workbook → JSON). No Excel ingest code.
 - **Ingest:** read stash → staging tables → check views (+ path/checksum checks in R) → report; stop on errors → backup → insert from staging in one transaction → record the import.
@@ -45,10 +46,12 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 
 - **Never commit, push or tag.** The user does all git writes. When changes are ready, say so and stop. A general "go ahead" is not permission to commit or push.
 - **No Claude attribution.** Never add a Co-Authored-By line or any other Claude authorship to commits, PRs or files.
-- ROADMAP.md lists only open work. When an item is finished, or turns out to already exist, delete it entirely: no strikethrough, no "done" notes. Git history is the record of what was done.
-- When a design question gets decided, record it in DESIGN.md (**Decided**, with the date) rather than leaving it only in a conversation.
+- **Every `.md` file describes the present and the future, not the past.** Keep them current with the code: when something is implemented, update the docs that describe it, and delete plans, roadmap items and open questions that are now done or settled. No strikethrough, no "done" notes, no "was considered" asides. Git history is the record of what was done.
+- ROADMAP.md lists only open work. When an item is finished, or turns out to already exist, delete it entirely.
+- **NEWS.md** has a short entry for each version, written when the version is bumped: a few user-facing bullets on what it adds or changes. pkgdown shows it as the Changelog.
+- When a design question gets decided, record it in DESIGN.md (**Decided**, with the date) rather than leaving it only in a conversation. Record the decision and the reason for it, not the alternatives that were turned down.
 - Default to putting rules in the den, not in R.
-- **The user writes the function bodies.** For each function, Claude writes the signature, roxygen header and tests, then reviews the user's body. Don't write function bodies unless asked. `schema.sql` is the exception (Claude drafts it). Details in BUILD.md.
+- **The user must understand every function.** By default Claude writes the signature, roxygen header and tests, and the user writes the body. When the user asks Claude to write a body, deliver **one `.R` file at a time** (the main function with its own helpers), so the user can go through it line by line before the next file. Comment the reasoning inline. Don't write function bodies unless asked. The SQL in `inst/sql/` (schema, rules, templates, migrations) is the exception: Claude drafts it. Details in BUILD.md.
 - BUILD.md, like ROADMAP.md, lists only open work: delete a row once its function is written and tested.
 - Den skills live in `inst/.claude/commands/` and are copied into dens; they aren't skills for developing this package.
 

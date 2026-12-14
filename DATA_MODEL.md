@@ -2,7 +2,7 @@
 
 The structure of a gopher den: what's in it, how the parts relate, and the conventions for modeling data. This model carried over unchanged from gopheR and is **locked**; the rebuild (see [DESIGN.md](DESIGN.md)) changes how data gets in and how it's validated, not what's stored.
 
-Written from the actual schema of gopheR's starter den (v0.9). gopheR's DETAILS.md had drifted from that schema (it lists `object_spec`, `person` and an `object.study_id` column, none of which exist); this file supersedes it. Once `inst/sql/schema.sql` exists, it is the authoritative definition and this file explains it.
+[`inst/sql/schema.sql`](inst/sql/schema.sql) is the authoritative definition of the tables; this file explains them and how to use them. It supersedes gopheR's DETAILS.md.
 
 ---
 
@@ -15,7 +15,7 @@ Written from the actual schema of gopheR's starter den (v0.9). gopheR's DETAILS.
 - **File:** a pointer to data on disk, attached to an object (`object_file`) or a workflow (`workflow_file`), with a role and optional checksum.
 - **Person:** someone who created objects or workflows (attribution).
 - **Spec tables:** the den's vocabulary: which object types, subtypes, edge types, result keys and file roles exist. Per project.
-- **Den:** a git repo holding the `.den` SQLite file, `den.yaml`, and an `archive/` folder.
+- **Den:** a project folder (a git repo and RStudio project) holding the database `den.sqlite`, `den.yaml`, and an `archive/` folder. "The den" always means the folder.
 
 **Fixed structure, per-project vocabulary.** Table and column names are the same in every den. The *values* (object types, edge types, result keys, file roles) live in the spec tables and differ per den. This is what makes dens domain-agnostic, and what lets GopherScout display any den without built-in knowledge: it reads the spec tables.
 
@@ -171,18 +171,18 @@ Ingesting data never adds spec entries. A stash that uses an unknown type, key o
 
 ### `den.yaml`
 
-A YAML file next to the `.den`, holding the project name, GopherScout display settings and `agent_context` (a plain-English description of the project that agents read). Preferences, not rules. GopherScout reads and writes it; it travels with the den in git.
+A YAML file at the top of the den folder, next to `den.sqlite`, holding the project name, GopherScout display settings and `agent_context` (a plain-English description of the project that agents read). Preferences, not rules. GopherScout reads and writes it; it travels with the den in git.
 
 ### Den folder
 
 ```
 my_project/
-├── my_project.den         ← SQLite database
+├── den.sqlite             ← the database (always this name)
 ├── den.yaml               ← project config and agent context
 ├── my_project.Rproj
 ├── .claude/commands/      ← den skills (/query-den, /fetch, /gather, ...)
 └── archive/
-    ├── dens/              ← backups before each ingestion
+    ├── backups/           ← database backups before each ingest (den_<timestamp>.sqlite)
     └── ...                ← archived stashes, agent session files
 ```
 

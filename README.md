@@ -9,7 +9,7 @@ gopherDen is an R package for building *dens*: SQLite databases that track bioin
 | Layer | Tool | Role |
 |---|---|---|
 | 1 | **gopherDen** (this package) | Create dens, validate and ingest stashes |
-| 2 | **Den** | Project git repo holding the `.den` database |
+| 2 | **Den** | Project folder (git repo) holding the database, `den.sqlite` |
 | 3 | **[GopherScout](https://github.com/jeffkimbrel/gopherscout)** | Desktop app for browsing dens (no R required) |
 
 ---
@@ -29,7 +29,7 @@ pak::pak("jeffkimbrel/gopherDen")
 - **Edges** — directed relationships between objects (`assembled_from`, `binned_from`, etc.); read as "child is edge_type parent" (e.g. "MAG is binned_from assembly")
 - **Results** — append-only key/value measurements (`completeness`, `taxonomy`, `pH`, etc.) with units
 - **Workflows** — the processes that produced objects or results
-- **Den** — a git repo holding your `.den` database; `den.yaml` travels with it and stores display settings and agent context
+- **Den** — a project folder (git repo and RStudio project) holding the database, `den.sqlite`; `den.yaml` travels with it and stores display settings and agent context
 
 The table structure is the same in every den. The *values* — object types, edge types, result keys, file roles — are defined per project in spec tables, making dens domain-agnostic. The rules (for example, "an edge must match a row in `edge_spec`") are stored in the den itself as triggers and check views, so they apply whichever tool writes to it. See [DATA_MODEL.md](DATA_MODEL.md) for the tables and conventions, and [DESIGN.md](DESIGN.md) for how validation works.
 
@@ -37,13 +37,13 @@ The table structure is the same in every den. The *values* — object types, edg
 
 ## Using a den without R
 
-A den is a SQLite file, so reading one needs no R. From Python:
+A den's database is an ordinary SQLite file, `den.sqlite`, so reading one needs no R. From Python:
 
 ```python
 import sqlite3
 import pandas as pd
 
-con = sqlite3.connect("my_project/my_project.den")
+con = sqlite3.connect("my_project/den.sqlite")
 genomes = pd.read_sql("SELECT object_id, label FROM object WHERE object_type = 'genome'", con)
 ```
 

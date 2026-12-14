@@ -91,6 +91,34 @@ test_that("a CREATE TRIGGER block is one statement", {
   expect_equal(DBI::dbExecute(con, "INSERT INTO a VALUES (1)"), 1)
 })
 
+test_that("an empty file runs nothing", {
+  con <- local_memory_db()
+  f <- local_sql_file(character())
+
+  expect_equal(run_sql_file(con, f), 0)
+})
+
+test_that("CASE ... END inside a trigger body doesn't end the trigger", {
+  con <- local_memory_db()
+  f <- local_sql_file(c(
+    "CREATE TABLE a (x);",
+    "CREATE TABLE log (msg);",
+    "CREATE TRIGGER a_log AFTER INSERT ON a",
+    "BEGIN",
+    "  INSERT INTO log VALUES (CASE WHEN NEW.x > 0 THEN 'positive' ELSE 'not positive' END);",
+    "  INSERT INTO log VALUES ('done');",
+    "END;",
+    "CREATE TABLE b (y);"
+  ))
+
+  expect_equal(run_sql_file(con, f), 4)
+  DBI::dbExecute(con, "INSERT INTO a VALUES (5)")
+  expect_equal(
+    DBI::dbGetQuery(con, "SELECT msg FROM log ORDER BY rowid")$msg,
+    c("positive", "done")
+  )
+})
+
 test_that("trigger keywords are case-insensitive", {
   con <- local_memory_db()
   f <- local_sql_file(c(
@@ -137,12 +165,12 @@ test_that("a missing file errors", {
   expect_error(run_sql_file(con, file.path(tempdir(), "no_such_file.sql")))
 })
 
-test_that("runs the package's schema.sql and starters", {
+test_that("runs the package's schema.sql and templates", {
   con <- local_memory_db()
 
   expect_gt(run_sql_file(con, system.file("sql", "schema.sql", package = "gopherDen")), 0)
-  starters <- list.files(system.file("sql", "starters", package = "gopherDen"), full.names = TRUE)
-  for (s in starters) {
+  templates <- list.files(system.file("sql", "templates", package = "gopherDen"), full.names = TRUE)
+  for (s in templates) {
     expect_gt(run_sql_file(con, s), 0)
   }
 })
