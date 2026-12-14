@@ -28,7 +28,7 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 - **Stashes are JSON.** Excel exists only as converters (JSON → review workbook, workbook → JSON). No Excel ingest code.
 - **Ingest:** read stash → staging tables → check views (+ path/checksum checks in R) → report; stop on errors → backup → insert from staging in one transaction → record the import.
 - **Stashes only insert data** (no spec changes, no corrections in v1). Unknown types, keys or roles fail validation; spec changes are edits to the den itself.
-- **Every ingest is an insertion event**: an `insertion_event` row (from the stash's envelope), linked files (stash, agent session log, scripts) and an `event_id` on every inserted row. Stashes stay on disk in the den folder, not inside the `.den`.
+- **Every ingest is an insertion event**: an `insertion_event` row (from the stash's envelope), linked files (stash, agent session log, scripts) and an `event_id` on every inserted data row (people, being reference information, have none). Stashes stay on disk in the den folder, not inside the `.den`.
 - **R is the outer code** (reading files, staging, backups, path/checksum checks, reports). Python is deferred.
 - **Schema as text:** `inst/sql/schema.sql` plus numbered migrations, with `PRAGMA user_version` as the schema version. Dens from gopheR are upgraded by a migration that first reports existing rule violations.
 - **Phases** are in DESIGN.md section 9; the function-by-function build order is in BUILD.md. Check BUILD.md for what's next.
@@ -57,5 +57,7 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 - Native pipe `|>`; explicit namespacing (`dplyr::`, `DBI::`, ...); `.data$column` inside dplyr verbs.
 - Prefer joins or `purrr::map_*()` over loops.
 - Pass an explicit den/connection handle; avoid hidden global state.
-- Internal functions get no name prefix (no leading dot); they're marked `@noRd` in roxygen instead of `@export`. Amplicon helpers ported from gopheR drop their dots (`.read_fasta` → `read_fasta`).
+- Internal functions get no name prefix (no leading dot); they're marked `@keywords internal` in roxygen instead of `@export`, so they still get a help page (`?name` after `load_all()`) that's left out of the index. Amplicon helpers ported from gopheR drop their dots (`.read_fasta` → `read_fasta`).
+- One file per main function, named after it (`R/create_den.R`). Small helpers used only by that function stay in its file.
+- Every function gets an `@family` tag naming its group as a phrase (`sql functions`, `den setup functions`, ...). It links related help pages ("Other sql functions:") and gives pkgdown its reference sections (`has_concept("den setup functions")` in `_pkgdown.yml`).
 - SQL lives in `inst/sql/`; test fixtures (known-good and known-bad stashes with expected reports) in `tests/testthat/fixtures/`.

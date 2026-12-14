@@ -77,7 +77,7 @@ The exception is `schema.sql`. It's mechanical, so Claude drafts it and we go th
 | Function | Replaces | What it does |
 |---|---|---|
 | `backup_den(den)` | `backup_db` | Timestamped copy in `archive/dens/` |
-| `record_event(con, stash)` *(internal)* ✱ | — | Writes the `insertion_event` and `insertion_event_file` rows and returns the `event_id` |
+| `record_event(con, stash)` *(internal)* ✱ | — | Writes the `insertion_event` and `insertion_event_file` rows and returns the `event_id`. Runs after the stash's new people are inserted, since the event's `created_by` may be one of them |
 | `insert_from_stage(con, event_id)` *(internal)* | the 9 `insert_*_with_con` functions | `INSERT…SELECT` per table in a fixed order, filling in units from the spec |
 | `archive_stash(den, path)` *(internal)* ✱ | bundle archiving in `read_bundle` | Copies the stash to `archive/stashes/` |
 | `ingest_stash(den, path)` | `read_bundle` | Validates, stops on errors, backs up, then inserts everything in one transaction |

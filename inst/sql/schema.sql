@@ -7,27 +7,50 @@
 --
 -- Based on the gopheR v0.9 dens (demo den and starter den), plus:
 --   * insertion_event and insertion_event_file (DESIGN.md 3.4)
---   * an event_id column, last in the table, on every table a stash writes to
+--   * an event_id column, last in the table, on every data table a stash
+--     writes to (not people, which is reference information)
 --
 -- Triggers, gopher_stage_* tables and gopher_check_* views are added with the
--- rules (BUILD.md step 4), not here.
+-- rules (BUILD.md step 4), not here. The one view here, gopher_event_summary,
+-- is a convenience, not a rule.
 --
 -- Foreign keys are enforced only on connections that run PRAGMA foreign_keys = ON.
 
 PRAGMA user_version = 1;
 
 -- ---------------------------------------------------------------------------
+-- People
+-- ---------------------------------------------------------------------------
+
+-- Reference information, not data: no event_id, so a person (e.g. a PI with
+-- no data of their own) can be added at any time. A stash's new people are
+-- inserted before its insertion_event row, which names one of them.
+CREATE TABLE people (
+  person_id            TEXT    PRIMARY KEY,
+  full_name            TEXT,
+  email                TEXT,
+  is_active            INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  created_at           TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  successor_person_id  TEXT,
+  FOREIGN KEY (successor_person_id) REFERENCES people(person_id)
+);
+CREATE INDEX idx_people_successor ON people(successor_person_id);
+
+-- ---------------------------------------------------------------------------
 -- Insertion events
 -- ---------------------------------------------------------------------------
 
--- One row per ingest. kind: 'stash' (a normal ingest), 'demo' (the demo data,
--- event_id 0 by convention), 'legacy' (all rows of a den migrated from gopheR).
--- created_by is deferred because the person running the ingest may be added by
--- the same stash, whose people rows are inserted after this row.
+-- One row per insertion event: everything added to the den in one go. kind:
+--   'stash'    a normal ingest
+--   'demo'     the demo data (event_id 0 by convention)
+--   'legacy'   all rows of a den migrated from gopheR
+--   'amplicon' rows added by the amplicon functions (read_amplicon(), ...)
+--   'manual'   rows added by hand with SQL (e.g. through archive_change())
+-- Row counts per event aren't stored: see the gopher_event_summary view.
 CREATE TABLE insertion_event (
   event_id             INTEGER PRIMARY KEY AUTOINCREMENT,
   kind                 TEXT    NOT NULL DEFAULT 'stash'
-                         CHECK (kind IN ('stash', 'demo', 'legacy')),
+                         CHECK (kind IN ('stash', 'demo', 'legacy', 'amplicon', 'manual')),
   inserted_at          TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   created_by           TEXT    NOT NULL,
   source               TEXT,
@@ -35,16 +58,7 @@ CREATE TABLE insertion_event (
   stash_format         INTEGER,
   built_at             TEXT,
   spec_taken_at        TEXT,
-  n_people             INTEGER NOT NULL DEFAULT 0,
-  n_workflow           INTEGER NOT NULL DEFAULT 0,
-  n_object             INTEGER NOT NULL DEFAULT 0,
-  n_edge               INTEGER NOT NULL DEFAULT 0,
-  n_object_result      INTEGER NOT NULL DEFAULT 0,
-  n_edge_result        INTEGER NOT NULL DEFAULT 0,
-  n_object_file        INTEGER NOT NULL DEFAULT 0,
-  n_workflow_file      INTEGER NOT NULL DEFAULT 0,
-  n_external_id        INTEGER NOT NULL DEFAULT 0,
-  FOREIGN KEY (created_by) REFERENCES people(person_id) DEFERRABLE INITIALLY DEFERRED
+  FOREIGN KEY (created_by) REFERENCES people(person_id)
 );
 
 -- Files that explain an event: the stash itself, agent session logs, decision
@@ -58,24 +72,6 @@ CREATE TABLE insertion_event_file (
   FOREIGN KEY (event_id) REFERENCES insertion_event(event_id)
 );
 CREATE INDEX idx_insertion_event_file_event ON insertion_event_file(event_id);
-
--- ---------------------------------------------------------------------------
--- People
--- ---------------------------------------------------------------------------
-
-CREATE TABLE people (
-  person_id            TEXT    PRIMARY KEY,
-  full_name            TEXT,
-  email                TEXT,
-  is_active            INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
-  created_at           TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  successor_person_id  TEXT,
-  event_id             INTEGER NOT NULL,
-  FOREIGN KEY (successor_person_id) REFERENCES people(person_id),
-  FOREIGN KEY (event_id)            REFERENCES insertion_event(event_id)
-);
-CREATE INDEX idx_people_successor ON people(successor_person_id);
-CREATE INDEX idx_people_event     ON people(event_id);
 
 -- ---------------------------------------------------------------------------
 -- Spec tables: the den's vocabulary
@@ -177,13 +173,15 @@ CREATE TABLE object (
 );
 CREATE INDEX idx_object_event ON object(event_id);
 
--- Read as "child IS edge_type OF parent".
+-- Read as "child IS edge_type OF parent". description: optional free text,
+-- as on object.
 CREATE TABLE edge (
   edge_id      INTEGER PRIMARY KEY AUTOINCREMENT,
   parent_id    TEXT    NOT NULL,
   child_id     TEXT    NOT NULL,
   edge_type    TEXT    NOT NULL,
   workflow_id  TEXT,
+  description  TEXT,
   event_id     INTEGER NOT NULL,
   UNIQUE (parent_id, child_id, edge_type),
   FOREIGN KEY (parent_id)   REFERENCES object(object_id)     ON DELETE CASCADE,
@@ -330,3 +328,26 @@ CREATE TABLE asv_cluster (
   FOREIGN KEY (workflow_id) REFERENCES workflow(workflow_id)
 );
 CREATE INDEX idx_asv_cluster_cluster ON asv_cluster(cluster_type, cluster_id);
+
+-- ---------------------------------------------------------------------------
+-- Views
+-- ---------------------------------------------------------------------------
+
+-- How many rows each insertion event added to each table, counted live from
+-- the event_id columns, so the numbers are always current.
+CREATE VIEW gopher_event_summary AS
+SELECT
+  e.event_id,
+  e.kind,
+  e.inserted_at,
+  e.created_by,
+  e.source,
+  (SELECT COUNT(*) FROM workflow      t WHERE t.event_id = e.event_id) AS n_workflow,
+  (SELECT COUNT(*) FROM object        t WHERE t.event_id = e.event_id) AS n_object,
+  (SELECT COUNT(*) FROM edge          t WHERE t.event_id = e.event_id) AS n_edge,
+  (SELECT COUNT(*) FROM object_result t WHERE t.event_id = e.event_id) AS n_object_result,
+  (SELECT COUNT(*) FROM edge_result   t WHERE t.event_id = e.event_id) AS n_edge_result,
+  (SELECT COUNT(*) FROM object_file   t WHERE t.event_id = e.event_id) AS n_object_file,
+  (SELECT COUNT(*) FROM workflow_file t WHERE t.event_id = e.event_id) AS n_workflow_file,
+  (SELECT COUNT(*) FROM external_id   t WHERE t.event_id = e.event_id) AS n_external_id
+FROM insertion_event e;

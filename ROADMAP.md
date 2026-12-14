@@ -160,18 +160,20 @@ GopherScout's README and gopherDen's README should share the ecosystem framing (
 - Hide `gopher_stage_*` tables and `gopher_check_*` views from normal table lists
 - Integrity tab: read the den's `gopher_check_*` views instead of reimplementing checks in JavaScript
 - Render gopherDen validation reports (and possibly validate a stash dropped onto the window)
-- Show insertion events (DESIGN.md 3.4): an object's (or result's, file's) event in the detail panel, with links to the event's files (stash, agent session log, scripts); possibly an Events tab listing every ingest
+- Show insertion events (DESIGN.md 3.4): an object's (or result's, file's) event in the detail panel, with links to the event's files (stash, agent session log, scripts); possibly an Events tab listing every ingest, with row counts read from the `gopher_event_summary` view
 
 ---
 
-### Editable object descriptions
+### Editable object and edge descriptions
 
-Object `description` is the place for free-text notes (DESIGN.md 3.5), but GopherScout barely shows it:
+Object and edge `description` are the place for free-text notes (DESIGN.md 3.5), but GopherScout barely shows them. For objects:
 
 - **Always show it.** The detail panel shows Description only when it's non-empty (`renderObjectDetails`, `main.js` ~1421), so most objects have no visible field. Show it like Label, with "—" when empty.
 - **Make it editable.** `update_object_field` (`src-tauri/src/db.rs`) only allows `label` and `created_by`. Allow `description`, with a multi-line editor.
 - **Search it.** The Objects search (`filterObjects`) doesn't look at descriptions, so a note like "superseded" can't be found. Include it in the general search and as a `description:` field.
 - **Mark objects that have notes** in the Objects table (an icon or a truncated column), so caveats are noticed without opening every object.
+
+Edges get the same treatment once gopherDen dens have `edge.description`: shown and editable wherever an edge's details appear.
 
 Depends on escaping database values in HTML (Known issues): free text with quotes or `<` breaks the current markup.
 

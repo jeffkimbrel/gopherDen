@@ -86,6 +86,7 @@ There is no `study_id` column: an object's study is found by following edges up 
 | `parent_id` | The object it relates to |
 | `edge_type` | `(parent's type, child's type, edge_type)` must exist in `edge_spec` |
 | `workflow_id` | Optional: the workflow that established the relationship |
+| `description` | Optional free text: notes about this relationship. Edited in place |
 
 **`workflow`**
 
@@ -121,7 +122,7 @@ There is no `study_id` column: an object's study is found by following edges up 
 
 ### Insertion events (new in gopherDen)
 
-The one addition to the gopheR model, decided in DESIGN.md 3.4 (names are placeholders): an `insertion_event` table with one row per ingest, an `insertion_event_file` table linking each event to the files that explain it (stash JSON, agent session log, scripts; paths relative to the den root), and an `event_id` column on every table a stash writes to. Rows from dens migrated from gopheR belong to one initial legacy event.
+The one addition to the gopheR model, decided in DESIGN.md 3.4 (names are placeholders): an `insertion_event` table with one row per ingest, an `insertion_event_file` table linking each event to the files that explain it (stash JSON, agent session log, scripts; paths relative to the den root), and an `event_id` column on every data table a stash writes to (not `people`: a person is reference information and can exist without any event). Each event has a `kind`: `stash`, `demo`, `legacy`, `amplicon` or `manual`. Rows from dens migrated from gopheR belong to one initial legacy event. The `gopher_event_summary` view counts how many rows each event added to each table.
 
 ---
 

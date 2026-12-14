@@ -1,6 +1,6 @@
 Package: gopherDen
 Title: Build and Validate Self-Describing Provenance Databases
-Version: 0.0.3
+Version: 0.0.4
 Authors@R: 
     person("First", "Last", , "first.last@example.com", role = c("aut", "cre"))
 Description: Creates gopher dens, SQLite databases that track samples,
@@ -13,3 +13,16 @@ Roxygen: list(markdown = TRUE)
 RoxygenNote: 8.0.0
 URL: https://github.com/jeffkimbrel/gopherDen
 BugReports: https://github.com/jeffkimbrel/gopherDen/issues
+Imports:
+    cli,
+    DBI,
+    dplyr (>= 1.1.0),
+    purrr,
+    readr,
+    rlang,
+    RSQLite,
+    stringr (>= 1.5.0)
+Suggests:
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
