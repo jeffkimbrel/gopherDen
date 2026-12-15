@@ -34,8 +34,11 @@ create_den <- function(path, template = NULL) {
 
   schema_file <- system.file("sql", "schema.sql", package = "gopherDen")
 
-  # Opening the connection creates the empty database file.
-  con <- DBI::dbConnect(RSQLite::SQLite(), path)
+  # Opening the connection creates the empty database file. connect_sqlite()
+  # also turns on foreign keys (before the transaction below, since SQLite
+  # ignores that setting inside one), so a template that names an unknown
+  # object type, for example, fails here instead of producing a broken den.
+  con <- connect_sqlite(path)
 
   # Runs when the function exits, whether it finished or failed: always close
   # the connection, and if the den wasn't finished, delete the partial file.
@@ -44,11 +47,6 @@ create_den <- function(path, template = NULL) {
     DBI::dbDisconnect(con)
     if (!finished) unlink(path)
   })
-
-  # Enforce foreign keys, so a template that names an unknown object type (for
-  # example) fails here instead of producing a broken den. Must be set before
-  # the transaction starts: SQLite ignores it inside one.
-  DBI::dbExecute(con, "PRAGMA foreign_keys = ON")
 
   # One transaction: if any statement fails, everything is rolled back.
   DBI::dbWithTransaction(con, {
@@ -97,8 +95,7 @@ find_template <- function(template, call = rlang::caller_env()) {
   # (system.file() returns "" when the file doesn't exist)
   shipped <- system.file("sql", "templates", paste0(template, ".sql"), package = "gopherDen")
   if (shipped == "") {
-    available <- list.files(system.file("sql", "templates", package = "gopherDen"), pattern = "\\.sql$") |>
-      stringr::str_remove("\\.sql$")
+    available <- den_templates()
     cli::cli_abort(c(
       "No template called {.val {template}}.",
       "i" = "Shipped templates: {.val {available}}."

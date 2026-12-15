@@ -19,15 +19,6 @@ The exception is the SQL in `inst/sql/` (schema, rules, templates, migrations): 
 
 ## 1. Foundation: make a den and talk to it
 
-| Function | Replaces in gopheR | What it does |
-|---|---|---|
-| `den_path(den = ".")` | `gopher_db_path` | The den's database: `den.sqlite` in the folder `find_den_root()` finds. Errors if it's missing |
-| `den_connect(den = ".")` | `gopher_con` | Opens a connection to the den's database with foreign keys turned on. Its internal helper opens any SQLite file that way, and `create_den()` uses the helper too, since it runs before the den folder exists |
-| `with_den(code, den = ".")` | `with_gopher_con` | Connects, runs the code, always disconnects |
-| `den_query(sql, den = ".")` | `gopher_query` | One-off query |
-
-**Test:** with `local_den()` (a temp den folder): `den_path()` gives the top-level `den.sqlite` from any folder inside the den, ignores database backups under `archive/`, and errors if `den.sqlite` is missing; connections have foreign keys on and are always closed, even when the code errors.
-
 ## 2. Read a stash
 
 | Function | Replaces | What it does |

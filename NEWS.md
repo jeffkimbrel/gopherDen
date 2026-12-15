@@ -1,3 +1,15 @@
+# gopherDen 0.1.0
+
+The foundation is done: gopherDen can make a den and talk to it.
+
+* `den_path()` gives the path of a den's database, `den.sqlite`.
+* `den_connect()` opens a connection to a den with foreign keys turned on.
+* `with_den()` runs code with a connection and always closes it, even when the
+  code fails.
+* `den_query()` runs one query against a den and returns a tibble, with `?`
+  placeholders for values.
+* `create_den()` opens its database the same way as `den_connect()`.
+
 # gopherDen 0.0.6
 
 * `den_templates()` lists the vocabulary templates that come with gopherDen.

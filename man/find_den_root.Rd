@@ -20,4 +20,12 @@ Finds the top folder of the den that \code{path} is in, by looking for
 from anywhere inside a den, such as its \verb{archive/} folder, and still reach
 the den itself.
 }
+\seealso{
+Other den access functions:
+\code{\link[=connect_sqlite]{connect_sqlite()}},
+\code{\link[=den_connect]{den_connect()}},
+\code{\link[=den_path]{den_path()}},
+\code{\link[=den_query]{den_query()}},
+\code{\link[=with_den]{with_den()}}
+}
 \concept{den access functions}
