@@ -35,7 +35,7 @@ The structure of a gopher den: what's in it, how the parts relate, and the conve
 | `object_file` | `object_file_id` (integer); unique `file_path` | Files attached to objects |
 | `workflow_file` | `workflow_file_id` (integer); unique `file_path` | Files attached to workflows |
 | `people` | `person_id` (text) | People, for attribution |
-| `external_db` | `db_name` | External databases (SRA, NCBI, PATRIC, NMDC, JGI, GOLD, GenBank, ...) with a `url_pattern` for links |
+| `external_db` | `db_name` | External databases (SRA, BioSample, PATRIC, NMDC, JGI, GOLD, GenBank, ...) with a `url_pattern` for links |
 | `external_id` | `(object_id, db_name)` | An object's accession in an external database |
 
 ### Spec tables (the vocabulary)

@@ -91,9 +91,9 @@ After ingestion, write a diffable SQL text dump to `archive/` so git tracks read
 
 ### Agent skills
 
-`/query-den`, `/fetch` and `/gather` are in `inst/skills/` (they only query the den with SQL, so they carried over from gopheR unchanged apart from wording). `/fill-bundle` is still in gopheR's `inst/.claude/commands/`; the rebuild rewrites it for JSON stashes (DESIGN.md phase 7).
+`/query-den`, `/fetch` and `/gather` are in `inst/skills/` (they only query the den with SQL, so they carried over from gopheR unchanged apart from wording). `/fill-bundle` is still in gopheR's `inst/.claude/commands/`; the rebuild rewrites it for JSON stashes (BUILD.md step 11).
 
-- **Rename `/fill-bundle` to something gopher-y** that says the den is growing because data is being added. Candidates: `/burrow` (preferred: extending the den) or `/dig` (but "dig into the data" reads as extraction, the opposite job). Do the rename as part of the phase 7 rewrite.
+- **Rename `/fill-bundle` to something gopher-y** that says the den is growing because data is being added. Candidates: `/burrow` (preferred: extending the den) or `/dig` (but "dig into the data" reads as extraction, the opposite job). Do the rename as part of the rewrite.
 - **Merge `/fetch` and `/gather` into one skill.** Both pull data out of a den: `fetch` filters, traverses and aggregates results and graph data; `gather` follows `object_file` registrations and generates file-extraction scripts to run where the data lives. The merged skill keeps both modes and decides which applies (or asks). Name candidate: `/forage` (bringing data back to the den's user), pairing with `/burrow` for adding data.
 - Install **every** skill into a den, both at `initialize_den()` and in the skill-update function. gopheR's `update_den_skills()` copied only `fill-bundle.md`, so the newer skills never reached dens.
 - The README should list all the skills.
@@ -172,6 +172,7 @@ GopherScout's README and gopherDen's README should share the ecosystem framing (
 
 - Open both gopheR dens (no `user_version`) and gopherDen dens during the transition; check `user_version` and refuse, or open read-only, on versions it doesn't recognize
 - Open a den by choosing its folder: the database is always `den.sqlite` next to `den.yaml` (gopheR dens keep their own file names until migrated)
+- Back up the way gopherDen does: before an inline edit, copy `den.sqlite` to `archive/backups/den_<timestamp>.sqlite`. Today `backup_database` (`src-tauri/src/lib.rs`) writes `archive/dens/<name>_<unix seconds>.den`
 - Hide `gopher_stage_*` tables and `gopher_check_*` views from normal table lists
 - Integrity tab: read the den's `gopher_check_*` views instead of reimplementing checks in JavaScript
 - Render gopherDen validation reports (and possibly validate a stash dropped onto the window)

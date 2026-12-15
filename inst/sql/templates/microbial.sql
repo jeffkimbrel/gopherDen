@@ -147,7 +147,7 @@ INSERT INTO workflow_file_type_spec (file_role, description) VALUES
 
 INSERT INTO external_db (db_name, label, url_pattern) VALUES
   ('SRA', 'NCBI Sequence Read Archive', 'https://www.ncbi.nlm.nih.gov/sra/{accession_id}'),
-  ('NCBI', 'NCBI Assembly', 'https://www.ncbi.nlm.nih.gov/assembly/{accession_id}'),
+  ('BioSample', 'NCBI BioSample', 'https://www.ncbi.nlm.nih.gov/biosample/{accession_id}'),
   ('PATRIC', 'BV-BRC / PATRIC', 'https://www.bv-brc.org/view/Genome/{accession_id}'),
   ('NMDC', 'NMDC Data Portal', 'https://data.microbiomedata.org/data/{accession_id}'),
   ('JGI', 'JGI IMG', 'https://img.jgi.doe.gov/cgi-bin/m/main.cgi?section=TaxonDetail&page=taxonDetail&taxon_oid={accession_id}'),

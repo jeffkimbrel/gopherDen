@@ -1,3 +1,16 @@
+# gopherDen (development version)
+
+* `read_stash()` reads a stash file exactly as written, ready for the
+  structure check.
+* The example stash is self-contained (it ingests into a fresh `microbial`
+  den) and uses every table.
+* Stash format: `spec` and `existing` are optional, `built_at` accepts a date
+  or a date and time, and numbers where strings belong are accepted with a
+  warning.
+* Each ingest will get its own folder in `archive/stashes/`, holding the stash
+  and the files it lists.
+* The `microbial` template's `NCBI` external database is now `BioSample`.
+
 # gopherDen 0.1.0
 
 The foundation is done: gopherDen can make a den and talk to it.

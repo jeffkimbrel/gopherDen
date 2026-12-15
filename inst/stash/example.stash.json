@@ -3,7 +3,7 @@
   "created_by": "jdoe",
   "built_at": "2026-12-03T15:20:00Z",
   "source": "burrow",
-  "notes": "Pond study: assembly of the pond 1 readset (POND_RS1, already in the den), two MAGs, CheckM2 quality",
+  "notes": "Pond study: the pond 1 sample and its shotgun reads, their assembly, read mapping, two MAGs and their CheckM2 quality",
   "files": [
     { "role": "session_log", "path": "archive/agent/2026-12-03_1520/session_log.md" },
     { "role": "script", "path": "archive/agent/2026-12-03_1520/build_stash.R" }
@@ -14,84 +14,102 @@
     "schema_version": 1,
     "taken_at": "2026-12-03T15:19:00Z",
     "object_type": [
-      { "object_type": "study", "description": "A research project", "subtypes": [] },
-      { "object_type": "sample", "description": "A physical sample", "subtypes": [] },
-      { "object_type": "readset", "description": "Sequencing reads from a sample",
-        "subtypes": [ { "object_subtype": "shotgun", "description": "Shotgun metagenome reads" } ] },
-      { "object_type": "assembly", "description": "Assembled contigs",
+      { "object_type": "study", "description": "A research project or study", "subtypes": [] },
+      { "object_type": "sample", "description": "A physical sample collected from a site", "subtypes": [] },
+      { "object_type": "readset", "description": "A set of sequencing reads from a sample",
+        "subtypes": [ { "object_subtype": "shotgun", "description": "Shotgun metagenomics (technology in object_result)" } ] },
+      { "object_type": "assembly", "description": "Assembled sequences from one or more readsets",
         "subtypes": [ { "object_subtype": "metagenome", "description": "Metagenome assembly" } ] },
-      { "object_type": "genome", "description": "A genome or MAG",
+      { "object_type": "genome", "description": "A genome, MAG, isolate, or reference sequence",
         "subtypes": [ { "object_subtype": "MAG", "description": "Metagenome-assembled genome" } ] }
     ],
     "edge_spec": [
-      { "parent_type": "study", "child_type": "sample", "edge_type": "studied_in", "description": "Sample belongs to a study" },
-      { "parent_type": "sample", "child_type": "readset", "edge_type": "sequenced_from", "description": "Reads sequenced from a sample" },
-      { "parent_type": "readset", "child_type": "assembly", "edge_type": "assembled_from", "description": "Assembly built from reads" },
-      { "parent_type": "assembly", "child_type": "genome", "edge_type": "binned_from", "description": "Genome binned from an assembly" }
+      { "parent_type": "study", "child_type": "sample", "edge_type": "studied_in", "description": "Study includes this sample" },
+      { "parent_type": "sample", "child_type": "readset", "edge_type": "sequenced_from", "description": "Readset was sequenced from this sample" },
+      { "parent_type": "readset", "child_type": "assembly", "edge_type": "assembled_from", "description": "Assembly was built from readset(s)" },
+      { "parent_type": "assembly", "child_type": "readset", "edge_type": "mapped_to", "description": "Reads were mapped to this assembly" },
+      { "parent_type": "assembly", "child_type": "genome", "edge_type": "binned_from", "description": "Genome was binned from an assembly" }
     ],
     "object_result_spec": [
-      { "object_type": "assembly", "key": "n_contigs", "value_type": "integer", "unit": null, "description": "Number of contigs" },
-      { "object_type": "genome", "key": "completeness", "value_type": "real", "unit": "%", "description": "CheckM2 completeness" },
-      { "object_type": "genome", "key": "contamination", "value_type": "real", "unit": "%", "description": "CheckM2 contamination" }
+      { "object_type": "assembly", "key": "n_contigs", "value_type": "integer", "unit": null, "description": "Number of contigs/scaffolds" },
+      { "object_type": "assembly", "key": "total_length", "value_type": "integer", "unit": "bp", "description": "Total assembly length in bp" },
+      { "object_type": "genome", "key": "completeness", "value_type": "real", "unit": "%", "description": "Genome completeness percentage (e.g. from CheckM)" },
+      { "object_type": "genome", "key": "contamination", "value_type": "real", "unit": "%", "description": "Genome contamination percentage (e.g. from CheckM)" }
     ],
-    "edge_result_spec": [],
+    "edge_result_spec": [
+      { "edge_type": "mapped_to", "key": "mean_coverage", "value_type": "real", "unit": "x", "description": "Mean coverage depth" }
+    ],
     "object_file_type_spec": [
-      { "object_type": "assembly", "file_role": "contigs_fasta", "description": "Assembled contigs, nucleotide FASTA" },
-      { "object_type": "genome", "file_role": "genome_fasta", "description": "Genome bin, nucleotide FASTA" }
+      { "object_type": "assembly", "file_role": "assembly_fasta", "description": "Assembly contigs/scaffolds in FASTA format" },
+      { "object_type": "genome", "file_role": "genome_fasta", "description": "Genome sequence in FASTA format" }
     ],
     "workflow_file_type_spec": [
-      { "file_role": "checkm_output", "description": "CheckM2 quality report" }
+      { "file_role": "checkm_output", "description": "Raw CheckM output file or folder" },
+      { "file_role": "coverm_output", "description": "Raw CoverM coverage table" }
     ],
     "external_db": [
-      { "db_name": "NCBI", "label": "NCBI BioSample" }
+      { "db_name": "BioSample", "label": "NCBI BioSample", "url_pattern": "https://www.ncbi.nlm.nih.gov/biosample/{accession_id}" }
     ]
   },
 
   "existing": {
-    "people": [
-      { "person_id": "jdoe", "full_name": "Jane Doe" }
-    ]
+    "people": []
   },
 
-  "people": [],
+  "people": [
+    { "person_id": "jdoe", "full_name": "Jane Doe", "email": "jdoe@example.org" },
+    { "person_id": "asmith", "full_name": "Alex Smith", "email": "asmith@example.org" }
+  ],
 
   "workflow": [
+    { "workflow_id": "illumina_pond1_2026-02", "description": "Illumina NovaSeq 2x150 shotgun sequencing of the pond 1 sample", "workflow_date": "2026-02-10" },
     { "workflow_id": "megahit_pond1_2026-03", "description": "MEGAHIT v1.2.9 assembly of the pond 1 readset", "workflow_date": "2026-03-02" },
+    { "workflow_id": "coverm_pond1_2026-03", "description": "CoverM v0.7.0 read mapping of POND_RS1 to the pond 1 assembly", "workflow_date": "2026-03-03" },
     { "workflow_id": "metabat_pond1_2026-03", "description": "MetaBAT2 v2.15 binning of the pond 1 assembly", "workflow_date": "2026-03-04" },
-    { "workflow_id": "checkm2_pond1_2026-03", "description": "CheckM2 v1.0.2 quality of pond 1 MAGs", "workflow_date": "2026-03-05" }
+    { "workflow_id": "checkm2_pond1_2026-03", "description": "CheckM2 v1.0.2 quality of pond 1 MAGs", "workflow_date": "2026-03-05", "created_by": "asmith" }
   ],
 
   "object": [
-    { "object_id": "POND_ASM1", "object_type": "assembly", "object_subtype": "metagenome", "label": "Pond 1 assembly" },
+    { "object_id": "POND_S01", "object_type": "sample", "label": "Pond 1 water", "description": "Surface water, 1 L filtered onto 0.2 um" },
+    { "object_id": "POND_RS1", "object_type": "readset", "object_subtype": "shotgun", "label": "Pond 1 shotgun reads" },
+    { "object_id": "POND_ASM1", "object_type": "assembly", "object_subtype": "metagenome", "label": "Pond 1 assembly", "description": "Single-sample assembly of POND_RS1 with default MEGAHIT settings" },
     { "object_id": "mPOND1_001", "object_type": "genome", "object_subtype": "MAG", "label": "Pond 1 MAG 001" },
-    { "object_id": "mPOND1_002", "object_type": "genome", "object_subtype": "MAG", "label": "Pond 1 MAG 002" }
+    { "object_id": "mPOND1_002", "object_type": "genome", "object_subtype": "MAG", "label": "Pond 1 MAG 002", "description": "Low completeness; kept for the abundance analysis only", "created_by": "asmith" }
   ],
 
   "edge": [
+    { "child_id": "POND_RS1", "edge_type": "sequenced_from", "parent_id": "POND_S01", "workflow_id": "illumina_pond1_2026-02" },
     { "child_id": "POND_ASM1", "edge_type": "assembled_from", "parent_id": "POND_RS1", "workflow_id": "megahit_pond1_2026-03" },
+    { "child_id": "POND_RS1", "edge_type": "mapped_to", "parent_id": "POND_ASM1", "workflow_id": "coverm_pond1_2026-03", "description": "Reads mapped back to their own assembly" },
     { "child_id": "mPOND1_001", "edge_type": "binned_from", "parent_id": "POND_ASM1", "workflow_id": "metabat_pond1_2026-03" },
     { "child_id": "mPOND1_002", "edge_type": "binned_from", "parent_id": "POND_ASM1", "workflow_id": "metabat_pond1_2026-03" }
   ],
 
   "object_result": [
     { "object_id": "POND_ASM1", "workflow_id": "megahit_pond1_2026-03", "key": "n_contigs", "value": "48211" },
+    { "object_id": "POND_ASM1", "workflow_id": "megahit_pond1_2026-03", "key": "total_length", "value": "152338907", "unit": "bp" },
     { "object_id": "mPOND1_001", "workflow_id": "checkm2_pond1_2026-03", "key": "completeness", "value": "96.4" },
     { "object_id": "mPOND1_001", "workflow_id": "checkm2_pond1_2026-03", "key": "contamination", "value": "1.2" },
     { "object_id": "mPOND1_002", "workflow_id": "checkm2_pond1_2026-03", "key": "completeness", "value": "71.8" },
     { "object_id": "mPOND1_002", "workflow_id": "checkm2_pond1_2026-03", "key": "contamination", "value": "4.9" }
   ],
 
-  "edge_result": [],
+  "edge_result": [
+    { "child_id": "POND_RS1", "edge_type": "mapped_to", "parent_id": "POND_ASM1", "workflow_id": "coverm_pond1_2026-03", "key": "mean_coverage", "value": "23.7" }
+  ],
 
   "object_file": [
-    { "object_id": "POND_ASM1", "file_role": "contigs_fasta", "file_path": "/data/pond/assembly/pond1/final.contigs.fa", "workflow_id": "megahit_pond1_2026-03" },
-    { "object_id": "mPOND1_001", "file_role": "genome_fasta", "file_path": "/data/pond/bins/pond1/bin.1.fa", "workflow_id": "metabat_pond1_2026-03" },
-    { "object_id": "mPOND1_002", "file_role": "genome_fasta", "file_path": "/data/pond/bins/pond1/bin.2.fa", "workflow_id": "metabat_pond1_2026-03" }
+    { "object_id": "POND_ASM1", "file_role": "assembly_fasta", "file_path": "/data/pond/assembly/pond1/final.contigs.fa", "file_format": "fasta", "workflow_id": "megahit_pond1_2026-03", "checksum": "5d41402abc4b2a76b9719d911017c592" },
+    { "object_id": "mPOND1_001", "file_role": "genome_fasta", "file_path": "/data/pond/bins/pond1/bin.1.fa", "file_format": "fasta", "workflow_id": "metabat_pond1_2026-03" },
+    { "object_id": "mPOND1_002", "file_role": "genome_fasta", "file_path": "/data/pond/bins/pond1/bin.2.fa", "file_format": "fasta", "workflow_id": "metabat_pond1_2026-03" }
   ],
 
   "workflow_file": [
-    { "workflow_id": "checkm2_pond1_2026-03", "file_role": "checkm_output", "file_path": "/data/pond/checkm2/pond1/quality_report.tsv" }
+    { "workflow_id": "coverm_pond1_2026-03", "file_role": "coverm_output", "file_path": "/data/pond/coverm/pond1/coverage.tsv", "file_format": "tsv" },
+    { "workflow_id": "checkm2_pond1_2026-03", "file_role": "checkm_output", "file_path": "/data/pond/checkm2/pond1", "file_format": "directory" }
   ],
 
-  "external_id": []
+  "external_id": [
+    { "object_id": "mPOND1_001", "db_name": "BioSample", "accession_id": "SAMN00000001" }
+  ]
 }
