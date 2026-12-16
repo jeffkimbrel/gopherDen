@@ -1,6 +1,6 @@
 Package: gopherDen
 Title: Build and Validate Self-Describing Provenance Databases
-Version: 0.1.0.9000
+Version: 0.2.0
 Authors@R: 
     person("First", "Last", , "first.last@example.com", role = c("aut", "cre"))
 Description: Creates gopher dens, SQLite databases that track samples,

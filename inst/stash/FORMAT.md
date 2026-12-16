@@ -13,7 +13,7 @@ This document is the reference for anyone (or any agent) writing a stash. The re
 1. `new_stash(den, path)` writes a starter stash: the envelope (with `created_by`), the `spec` snapshot and `existing.people` filled in, every table empty. With `existing = TRUE` it also lists the den's existing workflows and objects.
 2. A person, script or agent fills in the tables.
 3. `validate_stash(den, path)` checks it against the den and reports every problem at once.
-4. Optionally, review it as an Excel workbook (edits are converted back to JSON).
+4. The person who'll ingest it reads the validation report and the notes that explain the stash (an agent's decision notes, listed in `files`).
 5. `ingest_stash(den, path)` validates again, backs up the den, inserts everything in one transaction, records the insertion event and copies the stash, with the files it lists, into a folder of its own in the den: `archive/stashes/<YYYY-MM-DD_HHMM>_<stash name>/`.
 
 **File name:** `<something descriptive>.stash.json`, e.g. `arw_mags_checkm2.stash.json`. UTF-8.
@@ -234,7 +234,7 @@ The edge is identified by its three parts, since it has no id until it's inserte
 
 ## What validation checks
 
-`validate_stash()` reports every problem at once, each with the table, row number and field. In short:
+`validate_stash()` reports every problem at once, each with the table, row number and field. It does this by trying to insert the whole stash into the den and then undoing it, so the den's own rules decide; a row that breaks two rules shows the first, and the second once the first is fixed. In short:
 
 - **Structure:** required fields present, each value a single value (not a list or object), no unknown fields or tables, `workflow_date` is `YYYY-MM-DD`, `built_at` is ISO 8601, `gopher_stash` is a supported version.
 - **Uniqueness:** ids not repeated within the stash and not already in the den; file paths unique.
@@ -242,4 +242,4 @@ The edge is identified by its three parts, since it has no id until it's inserte
 - **Spec:** types, subtypes, edge types, result keys, file roles and database names are allowed by the den's spec, for the right object or edge types.
 - **Warnings** (don't block ingest): numbers written where strings belong; the den's spec differs from the snapshot (an error instead when the stash has other errors); file paths that can't be reached from this machine; checksums that don't match; values with implausibly many decimal places.
 
-The same spec rules are also enforced inside the den itself (triggers), so data that skips `validate_stash()` still can't break them.
+These rules live inside the den itself (triggers, keys and constraints), so data written any other way, skipping `validate_stash()`, still can't break them.

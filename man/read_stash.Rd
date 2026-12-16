@@ -20,4 +20,19 @@ written, ready to be checked. Nothing is converted or checked here: a number
 written where a string belongs stays a number, so the structure check can
 point it out.
 }
+\seealso{
+Other stash functions:
+\code{\link[=as_stash_text]{as_stash_text()}},
+\code{\link[=check_built_at]{check_built_at()}},
+\code{\link[=check_envelope]{check_envelope()}},
+\code{\link[=check_existing]{check_existing()}},
+\code{\link[=check_required]{check_required()}},
+\code{\link[=check_row]{check_row()}},
+\code{\link[=check_rows]{check_rows()}},
+\code{\link[=check_spec]{check_spec()}},
+\code{\link[=check_stash_structure]{check_stash_structure()}},
+\code{\link[=check_value]{check_value()}},
+\code{\link[=check_version]{check_version()}},
+\code{\link[=stash_fields]{stash_fields()}}
+}
 \concept{stash functions}

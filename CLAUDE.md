@@ -6,10 +6,17 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 
 | Layer | What | Where |
 |---|---|---|
-| gopherDen | This package: create dens, validate and ingest stashes | `~/repos/gopherDen` |
+| gopherDen | This package: create dens, validate and ingest stashes | This repo |
 | Den | A project folder (a git repo and RStudio project) holding the database `den.sqlite`, `den.yaml` and `archive/` | One per project |
-| GopherScout | Tauri desktop app (Rust + vanilla JS) that browses dens; shares this repo's ROADMAP.md | `~/repos/gopherscout` |
-| gopheR | The predecessor, **frozen at v0.9**. Reference only: old code, tests (a source of fixture cases), the starter den, `/fill-bundle`, AMPLICON_PLANNING.md. Don't reuse its code wholesale | `~/repos/gopheR` |
+| GopherScout | Tauri desktop app (Rust + vanilla JS) that browses dens; shares this repo's ROADMAP.md | `../gopherscout` |
+| gopheR | The predecessor, **frozen at v0.9**. Reference only: old code, tests (a source of fixture cases), the starter den, `/fill-bundle`, AMPLICON_PLANNING.md. Don't reuse its code wholesale | `../gopheR` |
+
+The sister repos sit next to this one, wherever the repos folder is on a given machine; paths above are relative to this repo.
+
+**Reference dens** (real data; open read-only, never modify), in `~/Library/CloudStorage/Dropbox/working/gopheR/`:
+- `scout/gopher_demo_den/gopher.den`: the newest gopheR den, the model for `schema.sql`
+- `scout/gopher/gopher.den`: an older den, the only one with archived bundles (`scout/gopher/archive/bundles/`)
+- `refactor/`: scratch space for rebuild experiments (`convert_bundle.R`, its `json/` output). Kept out of this repo because it holds real data
 
 ## What a den holds (summary; details in DATA_MODEL.md)
 
@@ -24,13 +31,13 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 ## The rebuild in brief (details and decisions in DESIGN.md)
 
 - **A den is the folder; its database is always `den.sqlite`** at the top of it. Functions take `den`, the den folder (default `"."`), and walk up to the folder holding `den.yaml`, so database backups in `archive/` are never mistaken for the current one.
-- **The database is self-contained.** Structure, vocabulary and rules all live in `den.sqlite`, so any language or tool can read and check a den without R.
-- **Each spec rule exists twice in SQL, both inside the den:** a trigger (the guard that's always on) and a `gopher_check_*` view over `gopher_stage_*` staging tables (the full report people see). Keep each pair in agreement, with test fixtures covering both. Staging tables are ordinary tables, empty except during an ingest (views stored in the den can't use TEMP tables).
-- **Stashes are JSON.** Excel exists only as converters (JSON → review workbook, workbook → JSON). No Excel ingest code.
-- **Ingest:** read stash → staging tables → check views (+ path/checksum checks in R) → report; stop on errors → backup → insert from staging in one transaction → record the import.
+- **The database is self-contained.** Structure, vocabulary and rules (as triggers) all live in `den.sqlite`, so any language or tool can read a den, and is held to its rules, without R.
+- **Each rule is defined once, in the den,** as a trigger, key or constraint, with a message that starts with a stable code and names the values. Validation is a **trial insert**: R inserts the stash row by row in one transaction, collects every failing row's message, then rolls back. No R copy of the rules, no staging tables.
+- **Stashes are JSON,** written by agents and scripts, not edited by hand. Mistakes found after ingest are corrected in the den (mostly in GopherScout). No Excel code.
+- **Ingest:** read stash → structure check (R) → trial insert, rolled back (+ path/checksum checks) → report; stop on errors → backup → the same insert, committed → archive the stash folder.
 - **Stashes only insert data** (no spec changes, no corrections in v1). Unknown types, keys or roles fail validation; spec changes are edits to the den itself.
 - **Every ingest is an insertion event**: an `insertion_event` row (from the stash's envelope), linked files (stash, agent session log, scripts) and an `event_id` on every inserted data row (people, being reference information, have none). Stashes stay on disk in the den folder, not inside the `.den`.
-- **R is the outer code** (reading files, staging, backups, path/checksum checks, reports). Python is deferred.
+- **R is the outer code** (reading files, the structure check, the trial insert, backups, path/checksum checks, reports). Python is deferred.
 - **Schema as text:** `inst/sql/schema.sql` plus numbered migrations, with `PRAGMA user_version` as the schema version. Dens from gopheR are upgraded by a migration that first reports existing rule violations.
 - **Phases** are in DESIGN.md section 9; the function-by-function build order is in BUILD.md. Check BUILD.md for what's next.
 
@@ -60,7 +67,7 @@ R package for creating gopher dens and validating/ingesting data into them. It's
 - Native pipe `|>`; explicit namespacing (`dplyr::`, `DBI::`, ...); `.data$column` inside dplyr verbs.
 - Prefer joins or `purrr::map_*()` over loops.
 - Pass an explicit den/connection handle; avoid hidden global state.
-- Internal functions get no name prefix (no leading dot); they're marked `@keywords internal` in roxygen instead of `@export`, so they still get a help page (`?name` after `load_all()`) that's left out of the index. Amplicon helpers ported from gopheR drop their dots (`.read_fasta` → `read_fasta`).
+- Internal functions get no name prefix (no leading dot); they're marked `@keywords internal` in roxygen instead of `@export`, so they still get a help page (`?name` after `load_all()`) that's left out of the index. Trivial helpers (a constant, a one-line wrapper, a row builder) use `@noRd` instead: their roxygen comment stays in the code, but they get no help page. Amplicon helpers ported from gopheR drop their dots (`.read_fasta` → `read_fasta`).
 - One file per main function, named after it (`R/create_den.R`). Small helpers used only by that function stay in its file.
 - Every function gets an `@family` tag naming its group as a phrase (`sql functions`, `den setup functions`, ...). It links related help pages ("Other sql functions:") and gives pkgdown its reference sections (`has_concept("den setup functions")` in `_pkgdown.yml`).
 - SQL lives in `inst/sql/`; test fixtures (known-good and known-bad stashes with expected reports) in `tests/testthat/fixtures/`.

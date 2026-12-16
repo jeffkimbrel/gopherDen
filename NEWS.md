@@ -1,7 +1,13 @@
-# gopherDen (development version)
+# gopherDen 0.2.0
+
+gopherDen can read a stash and check its structure.
 
 * `read_stash()` reads a stash file exactly as written, ready for the
   structure check.
+* `check_stash_structure()` (internal) finds every structural problem in a
+  stash in one pass (missing or unknown fields, lists where a value belongs,
+  the version and `built_at` date) and returns them in the validation report's
+  shape. Numbers written where strings belong are warnings.
 * The example stash is self-contained (it ingests into a fresh `microbial`
   den) and uses every table.
 * Stash format: `spec` and `existing` are optional, `built_at` accepts a date
@@ -10,6 +16,10 @@
 * Each ingest will get its own folder in `archive/stashes/`, holding the stash
   and the files it lists.
 * The `microbial` template's `NCBI` external database is now `BioSample`.
+* Plan changes: rules are defined once, in the den, and validation will be a
+  trial insert that's rolled back (no staging tables, no R copy of the rules).
+  Stashes aren't edited by hand, so the Excel converters are dropped; agents
+  are now step 10.
 
 # gopherDen 0.1.0
 

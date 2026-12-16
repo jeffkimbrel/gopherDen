@@ -2,7 +2,7 @@
 
 Open work across the gopherDen R package and the GopherScout desktop app. This file lists only what isn't done yet: finished items are removed, and git history is the record of what was done.
 
-The rebuild itself (schema, validation, ingest, Excel converters, migration from gopheR) is planned in [DESIGN.md](DESIGN.md), section 9. Items here are follow-ons, or have open questions beyond that plan.
+The rebuild itself (schema, validation, ingest, migration from gopheR) is planned in [DESIGN.md](DESIGN.md), section 9. Items here are follow-ons, or have open questions beyond that plan.
 
 ---
 
@@ -22,7 +22,7 @@ Real dens already hold results like `0.152000000000001` and `22.0555555555556` (
 
 ### Required subtypes
 
-An object's subtype may be `NULL` for every type, even types that define subtypes (the composite foreign key is skipped when the subtype is `NULL`). Decide whether some types should require one, and if so, how the den records that (e.g. a column on `object_type`) so a trigger and check view can enforce it.
+An object's subtype may be `NULL` for every type, even types that define subtypes (the composite foreign key is skipped when the subtype is `NULL`). Decide whether some types should require one, and if so, how the den records that (e.g. a column on `object_type`) so a trigger can enforce it.
 
 ---
 
@@ -30,7 +30,7 @@ An object's subtype may be `NULL` for every type, even types that define subtype
 
 Some result keys (`note`) and file roles (`general`) apply to every object type. Currently each must be inserted per type in `object_result_spec` and `object_file_type_spec`, and repeated whenever a new object type is added.
 
-**Proposed:** add `object_type = '*'` as a reserved row in the `object_type` table. The spec triggers and check views (DESIGN.md section 4) match the specific type OR `*`. FK still holds; no second table needed. GopherScout type dropdowns would need to filter out `*`.
+**Proposed:** add `object_type = '*'` as a reserved row in the `object_type` table. The spec triggers (DESIGN.md section 4) match the specific type OR `*`. FK still holds; no second table needed. GopherScout type dropdowns would need to filter out `*`.
 
 ---
 
@@ -85,13 +85,25 @@ GopherScout's built-in graph is intentionally capped at ~200 nodes for interacti
 
 After ingestion, write a diffable SQL text dump to `archive/` so git tracks readable history instead of binary snapshots. Pairs with the stash log (DESIGN.md section 7).
 
+### User documentation as vignettes
+
+Users can only read `DATA_MODEL.md` on GitHub: it isn't shipped (it's in `.Rbuildignore`). Turn the user-facing docs into Quarto vignettes, so they ship with the package (`vignette()`) and become articles on the pkgdown site: getting started (make a den, GopherScout, the agent workflow), the data model (from DATA_MODEL.md), the stash format (from `inst/stash/FORMAT.md`), and, after 1.0, how validation works (condensed from DESIGN.md). Needs `VignetteBuilder: quarto` and Quarto wherever the package is built. Installed vignettes keep their source in `doc/`, so den agents can still read the plain text; point the skills there, which also replaces the schema summary copied into `query-den.md`. After 1.0, BUILD.md goes and DESIGN.md is condensed into that vignette.
+
+### Viewing a stash
+
+Stashes are written by agents and scripts and aren't edited by hand, but people still want to read one. `read_stash()` returns a `gopher_stash` object, so it can get a print method: a short summary (who built it, when, notes, rows per table), plus a way to see the whole stash as YAML, which reads more easily than JSON (no braces, long text on its own lines). GopherScout could show an archived stash the same way.
+
+### Editing stashes by hand (only if a need shows up)
+
+JSON stays the stash format. If people do turn out to edit stashes before ingest, add converters to JSON rather than a second format: YAML input (`yaml::read_yaml()` reads it into the same structure; quote ids and numbers, use `|` for long text, since YAML guesses types), or Excel for a stash's tables only (export some tables to sheets with dropdowns from `spec`, merge the edited sheets back into the JSON, keep the envelope, `files` and `spec` from the JSON).
+
 ---
 
 ## gopherDen — Agents & language access
 
 ### Agent skills
 
-`/query-den`, `/fetch` and `/gather` are in `inst/skills/` (they only query the den with SQL, so they carried over from gopheR unchanged apart from wording). `/fill-bundle` is still in gopheR's `inst/.claude/commands/`; the rebuild rewrites it for JSON stashes (BUILD.md step 11).
+`/query-den`, `/fetch` and `/gather` are in `inst/skills/` (they only query the den with SQL, so they carried over from gopheR unchanged apart from wording). `/fill-bundle` is still in gopheR's `inst/.claude/commands/`; the rebuild rewrites it for JSON stashes (BUILD.md step 10).
 
 - **Rename `/fill-bundle` to something gopher-y** that says the den is growing because data is being added. Candidates: `/burrow` (preferred: extending the den) or `/dig` (but "dig into the data" reads as extraction, the opposite job). Do the rename as part of the rewrite.
 - **Merge `/fetch` and `/gather` into one skill.** Both pull data out of a den: `fetch` filters, traverses and aggregates results and graph data; `gather` follows `object_file` registrations and generates file-extraction scripts to run where the data lives. The merged skill keeps both modes and decides which applies (or asks). Name candidate: `/forage` (bringing data back to the den's user), pairing with `/burrow` for adding data.
@@ -107,7 +119,7 @@ After ingestion, write a diffable SQL text dump to `archive/` so git tracks read
 In gopheR, `/fill-bundle` stops at a validated draft and hands off to the user to ingest. Add a hands-off mode where, after the user approves the draft, the agent runs the real ingest itself (`ingest_stash()`). R must still be installed; the user just no longer runs code by hand. Backups and transaction safety stay the safety net.
 
 - Relies on ingest having no interactive prompts and no spec changes (DESIGN.md phase 3), so an agent-run ingest either succeeds or fails cleanly with a report
-- The agent must ingest exactly the stash the user approved, including any fixes made in the Excel review copy and converted back to JSON
+- The agent must ingest exactly the stash the user approved
 
 ---
 
@@ -121,7 +133,7 @@ In gopheR, `/fill-bundle` stops at a validated draft and hands off to the user t
 
 ### Amplicon redesign
 
-The amplicon functions are ported more or less as is during the rebuild (DESIGN.md phase 8). Later: bring the ASV tables under triggers and check views, or give amplicon data its own stash type. Design notes from gopheR are in its `AMPLICON_PLANNING.md`.
+The amplicon functions are ported more or less as is during the rebuild (DESIGN.md phase 7). Later: bring the ASV tables under the rules, or give amplicon data its own stash type. Design notes from gopheR are in its `AMPLICON_PLANNING.md`.
 
 ---
 
@@ -172,9 +184,7 @@ GopherScout's README and gopherDen's README should share the ecosystem framing (
 
 - Open both gopheR dens (no `user_version`) and gopherDen dens during the transition; check `user_version` and refuse, or open read-only, on versions it doesn't recognize
 - Open a den by choosing its folder: the database is always `den.sqlite` next to `den.yaml` (gopheR dens keep their own file names until migrated)
-- Back up the way gopherDen does: before an inline edit, copy `den.sqlite` to `archive/backups/den_<timestamp>.sqlite`. Today `backup_database` (`src-tauri/src/lib.rs`) writes `archive/dens/<name>_<unix seconds>.den`
-- Hide `gopher_stage_*` tables and `gopher_check_*` views from normal table lists
-- Integrity tab: read the den's `gopher_check_*` views instead of reimplementing checks in JavaScript
+- Back up the way gopherDen does: before the first edit of a session (as now), copy `den.sqlite` to `archive/backups/den_<timestamp>.sqlite`. Today `backup_database` (`src-tauri/src/lib.rs`) writes `archive/dens/<name>_<unix seconds>.den`
 - Render gopherDen validation reports (and possibly validate a stash dropped onto the window)
 - Show insertion events (DESIGN.md 3.4): an object's (or result's, file's) event in the detail panel, with links to the event's files (stash, agent session log, scripts); possibly an Events tab listing every ingest, with row counts read from the `gopher_event_summary` view
 
@@ -233,7 +243,7 @@ Enables sharing a master database publicly without giving write access. No gophe
 
 - Add/edit objects, workflows, results with validated forms; autocomplete against existing IDs and spec tables
 - Auto-backup before writes; restore on transaction failure
-- With gopherDen, the rules live in the den (triggers and check views, DESIGN.md section 4), so write mode gets most validation for free: stage the edit, read the check views, then write. A shared Rust core (DESIGN.md section 5, option B) is only needed for anything beyond that
+- With gopherDen, the rules live in the den as triggers (DESIGN.md section 4), so write mode is protected for free: a write that breaks a rule is refused, with the rule's error. Fuller up-front checking in forms (e.g. offering only allowed edge types) reads the spec tables. A shared Rust core (DESIGN.md section 5, option B) is only needed for anything beyond that
 
 ---
 
@@ -245,6 +255,7 @@ Enables sharing a master database publicly without giving write access. No gophe
 - API key stored in `~/Library/Application Support/GopherScout/config.yaml`, entered once in Settings tab
 - Anthropic API called directly from JS via `fetch()`; no Rust proxy needed
 - Complementary to the `/gather` skill: chat queries metadata, gather extracts file contents
+- **Adding data from the agent tab.** For things GopherScout's forms can't do (an edge between two objects, a batch of results), the agent writes a small stash, GopherScout validates it against the den's rules and shows what will be added, and the user approves before it's ingested. Each becomes an insertion event (`source`: `gopherscout`) like any other ingest. Running the ingest without R depends on DESIGN.md section 10, item 8
 
 ---
 

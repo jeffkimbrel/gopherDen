@@ -10,9 +10,8 @@
 --   * an event_id column, last in the table, on every data table a stash
 --     writes to (not people, which is reference information)
 --
--- Triggers, gopher_stage_* tables and gopher_check_* views are added with the
--- rules (BUILD.md step 4), not here. The one view here, gopher_event_summary,
--- is a convenience, not a rule.
+-- Triggers are added with the rules (rules.sql, BUILD.md step 4), not here.
+-- The one view here, gopher_event_summary, is a convenience, not a rule.
 --
 -- Foreign keys are enforced only on connections that run PRAGMA foreign_keys = ON.
 

@@ -31,7 +31,7 @@ pak::pak("jeffkimbrel/gopherDen")
 - **Workflows** — the processes that produced objects or results
 - **Den** — a project folder (git repo and RStudio project) holding the database, `den.sqlite`; `den.yaml` travels with it and stores display settings and agent context
 
-The table structure is the same in every den. The *values* — object types, edge types, result keys, file roles — are defined per project in spec tables, making dens domain-agnostic. The rules (for example, "an edge must match a row in `edge_spec`") are stored in the den itself as triggers and check views, so they apply whichever tool writes to it. See [DATA_MODEL.md](DATA_MODEL.md) for the tables and conventions, and [DESIGN.md](DESIGN.md) for how validation works.
+The table structure is the same in every den. The *values* — object types, edge types, result keys, file roles — are defined per project in spec tables, making dens domain-agnostic. The rules (for example, "an edge must match a row in `edge_spec`") are stored in the den itself as triggers, so they apply whichever tool writes to it; gopherDen checks a stash against them before ingesting and reports every problem at once. See [DATA_MODEL.md](DATA_MODEL.md) for the tables and conventions, and [DESIGN.md](DESIGN.md) for how validation works.
 
 ---
 
