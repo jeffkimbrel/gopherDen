@@ -9,6 +9,7 @@
 --   * insertion_event and insertion_event_file (DESIGN.md 3.4)
 --   * an event_id column, last in the table, on every data table a stash
 --     writes to (not people, which is reference information)
+--   * is_active on every spec table, not only object_subtype (DESIGN.md 3.1)
 --
 -- Triggers are added with the rules (rules.sql, BUILD.md step 4), not here.
 -- The one view here, gopher_event_summary, is a convenience, not a rule.
@@ -76,9 +77,15 @@ CREATE INDEX idx_insertion_event_file_event ON insertion_event_file(event_id);
 -- Spec tables: the den's vocabulary
 -- ---------------------------------------------------------------------------
 
+-- Every spec table has is_active. A retired entry (is_active = 0) stays for
+-- the rows that already use it, but the rules (rules.sql) reject new rows that
+-- use it, and stash snapshots leave it out. An entry nothing uses is deleted
+-- instead.
+
 CREATE TABLE object_type (
   object_type  TEXT PRIMARY KEY,
-  description  TEXT
+  description  TEXT,
+  is_active    INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
 );
 
 CREATE TABLE object_subtype (
@@ -95,6 +102,7 @@ CREATE TABLE edge_spec (
   child_type   TEXT NOT NULL,
   edge_type    TEXT NOT NULL,
   description  TEXT,
+  is_active    INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   PRIMARY KEY (parent_type, child_type, edge_type),
   FOREIGN KEY (parent_type) REFERENCES object_type(object_type),
   FOREIGN KEY (child_type)  REFERENCES object_type(object_type)
@@ -106,6 +114,7 @@ CREATE TABLE object_result_spec (
   value_type   TEXT,
   description  TEXT,
   unit         TEXT,
+  is_active    INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   PRIMARY KEY (object_type, key),
   FOREIGN KEY (object_type) REFERENCES object_type(object_type)
 );
@@ -116,6 +125,7 @@ CREATE TABLE edge_result_spec (
   value_type   TEXT,
   description  TEXT,
   unit         TEXT,
+  is_active    INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   PRIMARY KEY (edge_type, key)
 );
 
@@ -123,19 +133,22 @@ CREATE TABLE object_file_type_spec (
   object_type  TEXT NOT NULL,
   file_role    TEXT NOT NULL,
   description  TEXT,
+  is_active    INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   PRIMARY KEY (object_type, file_role),
   FOREIGN KEY (object_type) REFERENCES object_type(object_type)
 );
 
 CREATE TABLE workflow_file_type_spec (
   file_role    TEXT PRIMARY KEY,
-  description  TEXT
+  description  TEXT,
+  is_active    INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
 );
 
 CREATE TABLE external_db (
   db_name      TEXT PRIMARY KEY,
   label        TEXT,
-  url_pattern  TEXT
+  url_pattern  TEXT,
+  is_active    INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))
 );
 
 -- ---------------------------------------------------------------------------

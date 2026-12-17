@@ -1,3 +1,11 @@
+# gopherDen (development version)
+
+* Every spec table has an `is_active` flag. A retired entry (`is_active = 0`)
+  stays for the data that already uses it, but new data can't use it, and
+  stash snapshots leave it out.
+* A stash's `spec` block no longer has `den_name`.
+* New dens will get a `.gitignore` that keeps `archive/backups/` out of git.
+
 # gopherDen 0.2.0
 
 gopherDen can read a stash and check its structure.

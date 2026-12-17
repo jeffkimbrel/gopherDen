@@ -43,12 +43,14 @@ The structure of a gopher den: what's in it, how the parts relate, and the conve
 | Table | Key | Defines |
 |---|---|---|
 | `object_type` | `object_type` | Valid object types, with description |
-| `object_subtype` | `(object_type, object_subtype)` | Valid subtypes per type; `object_subtype` defaults to `''`; `is_active` flag |
+| `object_subtype` | `(object_type, object_subtype)` | Valid subtypes per type; `object_subtype` defaults to `''` |
 | `edge_spec` | `(parent_type, child_type, edge_type)` | Which edge types are allowed between which object types |
 | `object_result_spec` | `(object_type, key)` | Result keys allowed per object type, with `value_type`, `unit`, `description` |
 | `edge_result_spec` | `(edge_type, key)` | Result keys allowed per edge type, with `value_type`, `unit`, `description` |
 | `object_file_type_spec` | `(object_type, file_role)` | File roles allowed per object type |
 | `workflow_file_type_spec` | `file_role` | File roles allowed on workflows |
+
+Every spec table (and `external_db`) has an `is_active` flag (default 1). An entry that data already uses can't be deleted; setting `is_active = 0` retires it instead: existing rows keep it, new rows can't use it, and stash snapshots leave it out.
 
 ### Amplicon tables
 

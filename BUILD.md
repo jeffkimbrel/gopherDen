@@ -38,11 +38,11 @@ The exception is the SQL in `inst/sql/` (schema, rules, templates, migrations): 
 
 | Function or file | Replaces | What it does |
 |---|---|---|
-| *(file)* `inst/sql/rules.sql` | the 8 `validate_*_with_con` functions | Every rule as a trigger, one commented section each, with a message that starts with a stable code and names the values (`edge_type_not_allowed: asm binned_from genome`). Includes reference triggers (`object_not_found: G9 (child_id)`), since SQLite's foreign key errors don't name the column. Written as `DROP … IF EXISTS` then `CREATE`, so re-running the file replaces old triggers with the current ones |
+| *(file)* `inst/sql/rules.sql` | the 8 `validate_*_with_con` functions | Every rule as a trigger, one commented section each, with a message that starts with a stable code and names the values (`edge_type_not_allowed: asm binned_from genome`). Includes reference triggers (`object_not_found: G9 (child_id)`), since SQLite's foreign key errors don't name the column, and retired-entry triggers (`inactive_spec: edge_type mapped_to (assembly → readset) is retired`) for every spec table. Written as `DROP … IF EXISTS` then `CREATE`, so re-running the file replaces old triggers with the current ones |
 | `stash_tables(stash)` *(internal)* ✱ | — | Turns the stash's tables into tibbles, every value text (once the structure check has passed), filling in `created_by` from the envelope |
 | `try_insert(con, stash, tables)` *(internal)* ✱ | the 9 `insert_*_with_con` functions | Inside the caller's transaction, inserts the people, the insertion event and every table row by row in dependency order, catching each failure. Returns the problems (code, table, row, message), with knock-on failures grouped under the row that caused them. The caller rolls back or commits |
 
-**Test:** edge spec first: a bad edge in a stash gives the expected problem (code, table, row) from the trial insert, and the den is unchanged afterwards. Then the remaining rules one by one: object type and subtype, result keys, values that suit their key's `value_type`, edge result keys, file roles, external databases, references, uniqueness. gopheR's tests are a source of cases: turn each into a fixture in `tests/testthat/fixtures/`. Rules about records already in the den (references to them, ids that clash with them) need a den with data: a test helper, `local_den(template, stashes = ...)`, makes a temp den and loads fixture stashes into it first (with SQL until `ingest_stash()` exists, then through it), e.g. a `pond_reads` stash, then a second stash that builds on it.
+**Test:** edge spec first: a bad edge in a stash gives the expected problem (code, table, row) from the trial insert, and the den is unchanged afterwards. Then the remaining rules one by one: object type and subtype, result keys, values that suit their key's `value_type`, edge result keys, file roles, external databases, retired spec entries (one case per spec table), references, uniqueness. gopheR's tests are a source of cases: turn each into a fixture in `tests/testthat/fixtures/`. Rules about records already in the den (references to them, ids that clash with them) need a den with data: a test helper, `local_den(template, stashes = ...)`, makes a temp den and loads fixture stashes into it first (with SQL until `ingest_stash()` exists, then through it), e.g. a `pond_reads` stash, then a second stash that builds on it.
 
 ## 5. Validate
 
@@ -67,7 +67,7 @@ The exception is the SQL in `inst/sql/` (schema, rules, templates, migrations): 
 
 | Function | Replaces | What it does |
 |---|---|---|
-| `initialize_den(path, template = "microbial", demo = FALSE)` | `initialize_den` + `copy_den_spec` | Folder, `den.sqlite` (through `create_den()`), `den.yaml`, git, `.Rproj`, `archive/`, skills; the vocabulary from `template`: a shipped template's name, a template `.sql` file, or an existing den (its vocabulary is copied, through `export_template()`); optionally the demo data as event 0 (needs a vocabulary that covers it). `den.yaml` gets an `agent_context` block (the den's naming conventions, pipeline steps and ID formats, read by the agents): copied from the template den when `template` is a den, otherwise a commented-out example to fill in |
+| `initialize_den(path, template = "microbial", demo = FALSE)` | `initialize_den` + `copy_den_spec` | Folder, `den.sqlite` (through `create_den()`), `den.yaml`, git (with a `.gitignore` excluding `archive/backups/`), `.Rproj`, `archive/`, skills; the vocabulary from `template`: a shipped template's name, a template `.sql` file, or an existing den (its vocabulary is copied, through `export_template()`); optionally the demo data as event 0 (needs a vocabulary that covers it). `den.yaml` gets an `agent_context` block (the den's naming conventions, pipeline steps and ID formats, read by the agents): copied from the template den when `template` is a den, otherwise a commented-out example to fill in |
 | `export_template(den, path)` ✱ | `copy_den_spec` | Writes a den's vocabulary (its spec tables) as a template `.sql` file, in the same format as `microbial.sql`: a starting point for new dens, diffable in git, shareable with other labs |
 | `install_den_skills(den)` | `update_den_skills` | Copies **every** skill in `inst/skills/` into the den's `.claude/commands/`, replacing older copies. Run after upgrading gopherDen or migrating a den |
 | `archive_change(den, script)` | `archive_change` | Records direct SQL edits, including spec changes |
@@ -85,7 +85,7 @@ Dropped on purpose, because stashes replace them:
 | Function | What it does |
 |---|---|
 | `check_den(den)` ✱ | Trial-inserts the den's own rows into a new, empty den with the current rules (rolled back), to report rows that break them |
-| `migrate_den(old, new)` ✱ | Upgrades a gopheR den: removes `asv_batch`, adds the event tables, creates one legacy event, installs the triggers |
+| `migrate_den(old, new)` ✱ | Upgrades a gopheR den: removes `asv_batch`, adds the event tables and `is_active` on every spec table, creates one legacy event, installs the triggers |
 
 ## 9. Amplicon port (close to unchanged)
 

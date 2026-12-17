@@ -77,7 +77,7 @@ The stash file itself doesn't need listing; ingest copies and records it.
 
 ## `spec`
 
-A snapshot of the den's spec tables when the stash was started, so the person or agent filling it in can see every allowed value and what it means. Written by `new_stash()`; don't edit it.
+A snapshot of the den's spec tables when the stash was started, so the person or agent filling it in can see every allowed value and what it means. Retired entries (ones the den keeps for old data but no longer accepts) are left out. Written by `new_stash()`; don't edit it.
 
 **It is never enforced.** Validation always uses the den's own spec tables. It does compare the snapshot with them: a difference (an old snapshot, or one edited by hand) is a warning when the stash's data passes, and an error, reported next to the data's problems, when it doesn't.
 
@@ -85,7 +85,6 @@ A stash may leave `spec` out (a script building one has no need of it); then not
 
 ```json
 "spec": {
-  "den_name": "Pond study",
   "schema_version": 1,
   "taken_at": "2026-12-03T15:19:00Z",
   "object_type":             [ { "object_type": "genome", "description": "A genome or MAG", "subtypes": [ { "object_subtype": "MAG", "description": "Metagenome-assembled genome" } ] } ],

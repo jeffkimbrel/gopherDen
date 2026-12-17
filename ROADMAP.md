@@ -85,6 +85,10 @@ GopherScout's built-in graph is intentionally capped at ~200 nodes for interacti
 
 After ingestion, write a diffable SQL text dump to `archive/` so git tracks readable history instead of binary snapshots. Pairs with the stash log (DESIGN.md section 7).
 
+### Thinning old backups
+
+Every ingest adds a full copy of `den.sqlite` to `archive/backups/`, so the folder grows without limit. Add `prune_backups(den)` that thins them the way Time Machine does: keep every backup from the last day, one a day for the last month, then one a week. Run it by hand, or optionally after each ingest. It never deletes the newest backup, and it reports what it would remove before removing it (`dry_run = TRUE` by default).
+
 ### User documentation as vignettes
 
 Users can only read `DATA_MODEL.md` on GitHub: it isn't shipped (it's in `.Rbuildignore`). Turn the user-facing docs into Quarto vignettes, so they ship with the package (`vignette()`) and become articles on the pkgdown site: getting started (make a den, GopherScout, the agent workflow), the data model (from DATA_MODEL.md), the stash format (from `inst/stash/FORMAT.md`), and, after 1.0, how validation works (condensed from DESIGN.md). Needs `VignetteBuilder: quarto` and Quarto wherever the package is built. Installed vignettes keep their source in `doc/`, so den agents can still read the plain text; point the skills there, which also replaces the schema summary copied into `query-den.md`. After 1.0, BUILD.md goes and DESIGN.md is condensed into that vignette.
@@ -187,6 +191,7 @@ GopherScout's README and gopherDen's README should share the ecosystem framing (
 - Back up the way gopherDen does: before the first edit of a session (as now), copy `den.sqlite` to `archive/backups/den_<timestamp>.sqlite`. Today `backup_database` (`src-tauri/src/lib.rs`) writes `archive/dens/<name>_<unix seconds>.den`
 - Render gopherDen validation reports (and possibly validate a stash dropped onto the window)
 - Show insertion events (DESIGN.md 3.4): an object's (or result's, file's) event in the detail panel, with links to the event's files (stash, agent session log, scripts); possibly an Events tab listing every ingest, with row counts read from the `gopher_event_summary` view
+- Show retired spec entries (`is_active = 0`, DESIGN.md 3.1) greyed out, with a toggle to retire or restore one
 
 ---
 
